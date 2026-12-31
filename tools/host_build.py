@@ -6,7 +6,7 @@ lv=Path("Middlewares/Third_Party/lvgl")
 out=Path('Build/host')
 out.mkdir(exist_ok=True,parents=True)
 sources=[*sorted(Path('Tests').glob('*.c')),*sorted((lv/'src').rglob('*.c'))]
-sources.extend(p for p in sorted(Path('App').rglob('*.c')) if p.name not in ('link_board.c','wifi_uart.c'))
+sources.extend(p for p in sorted(Path('App').rglob('*.c')) if p.name not in ('link_board.c','wifi_uart.c','watch_guard.c'))
 flags=['-std=gnu11','-O1','-Wall','-DUI_HOST_TEST','-DLV_CONF_INCLUDE_SIMPLE','-ITests','-ICore/Inc','-I'+lv.as_posix()]
 flags+=['-I'+p.as_posix() for p in Path('App').iterdir() if p.is_dir()]
 def compile_source(src):

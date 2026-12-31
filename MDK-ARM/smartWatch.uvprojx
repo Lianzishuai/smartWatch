@@ -1354,6 +1354,16 @@
               <FilePath>../App/BSP/watch_display.c</FilePath>
             </File>
             <File>
+              <FileName>watch_guard.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/BSP/watch_guard.c</FilePath>
+            </File>
+            <File>
+              <FileName>watch_guard.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/BSP/watch_guard.h</FilePath>
+            </File>
+            <File>
               <FileName>watch_display.h</FileName>
               <FileType>5</FileType>
               <FilePath>../App/BSP/watch_display.h</FilePath>

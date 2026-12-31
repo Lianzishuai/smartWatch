@@ -24,6 +24,7 @@
 /* USER CODE BEGIN Includes */
 #include "main.h"
 #include "watch_ui.h"
+#include "watch_guard.h"
 #include "watch_link.h"
 #include "watch_services.h"
 #include "lvgl.h"
@@ -113,14 +114,24 @@ void StartTask_Heartbeat(void *argument)
   for (;;) {
     HAL_GPIO_WritePin(SYS_LED_GPIO_Port, SYS_LED_Pin, GPIO_PIN_SET);
     osDelay(second);
+    guard_check();
     HAL_GPIO_WritePin(SYS_LED_GPIO_Port, SYS_LED_Pin, GPIO_PIN_RESET);
     osDelay(second);
+    guard_check();
   }
 }
 void vApplicationStackOverflowHook(xTaskHandle task, char *name)
 {
-  (void)task; (void)name;
-  Error_Handler();
+  (void)task;
+  guard_failure(FAULT_STACK,name);
+}
+
+void vApplicationMallocFailedHook(void)
+{
+  /* 调度器启动前还没有合法的运行任务。 */
+  const char *name=xTaskGetSchedulerState()==taskSCHEDULER_NOT_STARTED ?
+      "startup" : pcTaskGetName(NULL);
+  guard_failure(FAULT_HEAP,name);
 }
 
 /* Keil Watch 中查看各任务曾经剩余的最少栈空间和最少空闲堆，单位为字节。
@@ -146,11 +157,12 @@ static void link_tick(uint32_t now)
 }
 
 /* 阻塞式初始化可能超过一个周期，错过的采样不做连续补读。 */
-static void periodic(void (*tick)(uint32_t), uint32_t period)
+static void periodic(void (*tick)(uint32_t), uint32_t period, unsigned id)
 {
   uint32_t next=osKernelGetTickCount();
   for (;;) {
     tick(osKernelGetTickCount());
+    guard_progress(id);
     next+=period;
     uint32_t now=osKernelGetTickCount();
     if ((int32_t)(next-now)<=0) next=now+1U;
@@ -230,6 +242,7 @@ void StartTask_LVGL(void *argument)
     watch_ui_sync();
     lv_timer_handler();
     link_sample_memory();  /* 仅 LVGL 任务读取图形内存池 */
+    guard_progress(GUARD_UI);
     osDelay(5);
   }
   /* USER CODE END taskLVGL */
@@ -246,7 +259,7 @@ void StartTask_Motion(void *argument)
 {
   /* USER CODE BEGIN taskMotion */
   (void)argument;
-  periodic(motion_tick,20);
+  periodic(motion_tick,20,GUARD_MOTION);
   /* USER CODE END taskMotion */
 }
 
@@ -261,7 +274,7 @@ void StartTask_Health(void *argument)
 {
   /* USER CODE BEGIN taskHealth */
   (void)argument;
-  periodic(health_tick,40);
+  periodic(health_tick,40,GUARD_HEALTH);
   /* USER CODE END taskHealth */
 }
 
@@ -276,7 +289,7 @@ void StartTask_Environment(void *argument)
 {
   /* USER CODE BEGIN taskEnvironment */
   (void)argument;
-  periodic(environment_tick,10);
+  periodic(environment_tick,10,GUARD_ENV);
   /* USER CODE END taskEnvironment */
 }
 
@@ -291,7 +304,7 @@ void StartTask_Clock(void *argument)
 {
   /* USER CODE BEGIN taskClock */
   (void)argument;
-  periodic(clock_tick,10);
+  periodic(clock_tick,10,GUARD_CLOCK);
   /* USER CODE END taskClock */
 }
 
@@ -306,7 +319,7 @@ void StartTask_WatchLink(void *argument)
 {
   /* USER CODE BEGIN taskWatchLink */
   (void)argument;
-  periodic(link_tick,1);
+  periodic(link_tick,1,GUARD_LINK);
   /* USER CODE END taskWatchLink */
 }
 

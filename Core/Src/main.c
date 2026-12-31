@@ -29,6 +29,7 @@
 /* USER CODE BEGIN Includes */
 #include "app_freertos.h"
 #include "watch_link.h"
+#include "watch_guard.h"
 
 /* USER CODE END Includes */
 
@@ -100,6 +101,7 @@ int main(void)
   MX_UART5_Init();
   MX_RTC_Init();
   /* USER CODE BEGIN 2 */
+  guard_start();
   board_link_init();
   if (osKernelInitialize()!=osOK) Error_Handler();
   MX_FREERTOS_Init();
