@@ -36,6 +36,9 @@ namespace WatchLink
             public string StateBackground {get;}="#ECF1F6";
             public string Priority {get;}="—";
             public int PriorityValue {get;}
+            public uint? CurrentBytes {get;}
+            public string CurrentStack {get;}="—";
+            public string CurrentRatio {get;}="";
             public uint MarginBytes {get;}=uint.MaxValue;
 
             internal Row(TaskSnapshot.Entry task,CpuSample cpu)
@@ -55,10 +58,18 @@ namespace WatchLink
                     CpuPercent=100.0*task.Elapsed/cpu.Interval;
                     CpuLabel=CpuPercent>0 && CpuPercent<0.05 ? "<0.1%" : CpuPercent.ToString("0.0")+"%";
                 }
+                CurrentBytes=task.CurrentBytes;
+                if(CurrentBytes.HasValue && task.Size>0) {
+                    CurrentStack=CurrentBytes.Value.ToString("N0");
+                    CurrentRatio=(100.0*CurrentBytes.Value/task.Size).ToString("0.#")+"%";
+                }
                 MarginBytes=task.Low;
                 Free=task.Low.ToString("N0");
                 Details=$"#{Number}  {Name}  ·  {Source}  ·  {State}  ·  优先级 {Priority}\n"+
                     (task.Size>0 ? Details : $"历史最小余量 {Free} B，未上报栈容量");
+                Details+=CurrentBytes.HasValue
+                    ? $"\n当前栈 {CurrentStack} B（{CurrentRatio}），余量 {task.Size-CurrentBytes.Value:N0} B"
+                    : "\n未收到当前栈指针采样，请确认固件支持。";
             }
 
             internal Row(int i, MemorySample.Meter m,CpuSample cpu=null)
@@ -132,12 +143,14 @@ namespace WatchLink
                 tasks?.Overflow==true ? $"共 {tasks.Total} 个任务，未显示部分统计" :
                 tasks!=null && tasks.Cpu.State==1 && tasks.Retired>0 ?
                     $"含本窗口已删除任务 CPU  {100.0*tasks.Retired/tasks.Cpu.Interval:0.0}%" :
-                    "状态取自采样时刻  ·  优先级数值越大越高";
+                tasks!=null && !rows.Any(t=>t.CurrentBytes.HasValue) ? "当前栈未上报，请更新固件" :
+                    "当前栈取自采样时刻，峰值按历史余量估算";
             TableEmpty.Text=tasks?.Overflow==true?"任务表超出容量，本次未返回列表":"等待任务列表";
             TableEmpty.Visibility=rows.Length==0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
             if(SortPicker.SelectedIndex==1) rows=rows.OrderByDescending(t=>t.CpuPercent).ToArray();
             if(SortPicker.SelectedIndex==2) rows=rows.OrderByDescending(t=>t.PriorityValue).ToArray();
             if(SortPicker.SelectedIndex==3) rows=rows.OrderBy(t=>t.MarginBytes).ToArray();
+            if(SortPicker.SelectedIndex==4) rows=rows.OrderByDescending(t=>t.CurrentBytes).ToArray();
             Stacks.ItemsSource=rows;
         }
 

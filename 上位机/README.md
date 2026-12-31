@@ -1,4 +1,8 @@
-# WatchLink 1.3 · STM32U575 串口上位机
+# WatchLink 1.3.1 · STM32U575 串口上位机
+
+配套新版 smartWatch.hex 可同时显示当前栈（字节和占比）、历史峰值、最小余量，支持按当前栈排序。旧固件缺少采样时显示横线。优先选择 EXE 同目录的 smartWatch.hex，烧录前核对所选文件。
+
+手表模式约每 1.5 秒取样。当前任务使用 PSP，其余任务使用切出时保存的 SP，含已保存的上下文。阻塞在相同位置时数值可以长时间不变。峰值按历史最低余量估计，未写入的栈空间可能使估计偏低。
 
 [桌面项目](Desktop/WatchLink.csproj) · [工作原理](WatchLink-1.3/原理.md) · [任务监控移植](WatchLink-1.3/Monitor/PORTING.md) · [返回主工程](../README.md)
 

@@ -22,7 +22,7 @@ namespace WatchLink
         private readonly WriteableBitmap bitmap = new WriteableBitmap(320,240,96,96,PixelFormats.Bgr565,null);
         private readonly Stopwatch time = Stopwatch.StartNew();
         private readonly DispatcherTimer timer = new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(16)};
-        private string firmware = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"UI_Test.hex");
+        private string firmware = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"smartWatch.hex");
         private MemorySample shown;
         private long memoryStart, lastMemory, lastRequest;
         private bool memoryExpired;
@@ -92,6 +92,8 @@ namespace WatchLink
             Screen.Source=bitmap;
             Ports.SelectionChanged += (_,e)=>Controls();
             Ports.DropDownOpened += (_,e)=>ScanPorts();
+            if (!File.Exists(firmware))
+                firmware=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"UI_Test.hex");
             if (!File.Exists(firmware))
                 firmware=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"WatchLink_U575.hex");
             ScanPorts(); Choose(firmware);
@@ -505,10 +507,10 @@ namespace WatchLink
                 "① 连接核心板 USB 转串口，J6 短接 3–5、2–4（CH340E）。\n    使用板载 Link 串口时改接 1–3、4–6。关闭其他串口软件。\n\n"+
                 "② 选择 COM 口和配套 HEX，点击「开始烧录」。按提示进入 BOOT 模式后确认。成功后松开 BOOT，按 RESET。\n\n"+
                 "③ 点击「连接设备」开始镜像。可在画面上单击、按住拖动，或用右侧滑块调节背光。调至 0% 后仍可从电脑恢复。\n\n"+
-                "④「系统资源」显示实时任务列表、最近 60 秒的 CPU 负载及内存。用配套 UI_Test.hex 开启完整统计，切回镜像仍记录 CPU。\n\n"+
+                "④「系统资源」显示实时任务列表、最近 60 秒的 CPU 负载及内存。用配套 smartWatch.hex 查看当前栈和历史峰值，切回镜像仍记录 CPU。\n\n"+
                 "⑤ 无屏幕项目请勾选「仅监控」并选择波特率。固件需主动发送通用任务帧。\n\n"+
                 "烧录仅适用于配套固件及 STM32U575RI 默认非安全启动配置。\n镜像 921600 8N1    ·    系统串口烧录 115200 8E1",
-                "WatchLink 1.3   ·   接线与使用", MessageBoxButton.OK, MessageBoxImage.Information);
+                "WatchLink 1.3.1   ·   接线与使用", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 }

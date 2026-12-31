@@ -50,7 +50,7 @@ class TasksPreview
             check(words(65536)==16384.ToString("#,0.##")+" 字" && words(98304)==24576.ToString("#,0.##")+" 字" &&
                   words(5)==1.25m.ToString("#,0.##")+" 字" && words(0)=="0 字","word units");
             Func<string> stack0=()=>rows.Items.Count==0?"—":(string)rows.Items[0].GetType().GetProperty("Free").GetValue(rows.Items[0]);
-            check(((TextBlock)window.FindName("FileName")).Text=="UI_Test.hex","firmware name");
+            check(((TextBlock)window.FindName("FileName")).Text=="smartWatch.hex","firmware name");
             var combo=(ComboBox)window.FindName("Ports");
             combo.ItemsSource=new string[]{"模拟端口"}; combo.SelectedIndex=0;
             memory.IsChecked=true;
@@ -128,6 +128,12 @@ class TasksPreview
             Func<int,string,string> field=(i,prop)=>(string)rows.Items[i].GetType().GetProperty(prop).GetValue(rows.Items[i]);
             check(count()==41 && field(7,"Name")=="采集" && field(7,"Capacity")=="—" && field(7,"Free")=="164","unknown capacity");
             check(field(1,"State")=="运行" && field(6,"State")=="挂起" && field(2,"State")=="就绪" && field(4,"State")=="阻塞","task states");
+            check(field(0,"CurrentStack")=="—","legacy frame lacks stack sample");
+            taskFrame(File.ReadAllBytes("monitorBase.task"),241100);
+            string peak=field(0,"Used");
+            check(field(0,"CurrentStack")=="512","initial SP");
+            taskFrame(File.ReadAllBytes("monitorLive.task"),241200);
+            check(field(0,"CurrentStack")=="768" && field(0,"Used")==peak && field(7,"CurrentStack")=="—","stack moved, peak retained");
             label.Text="模拟数据  ·  非实板读数";
             state.Text="模拟预览";
             message.Text="任务名称、状态和读数为模拟数据，未连接开发板。";
@@ -138,6 +144,7 @@ class TasksPreview
             Save(window,"Tasks",1096,745);
             Save(window,"Compact",950,700);
             var sort=(ComboBox)panel.FindName("SortPicker");
+            sort.SelectedIndex=4;check(field(0,"CurrentStack")=="768","current stack order");
             sort.SelectedIndex=1;check(field(0,"Name")=="IDLE","CPU order");
             sort.SelectedIndex=2;check(field(0,"Name")=="taskLVGL","priority order");
             sort.SelectedIndex=3;check(field(0,"Free")=="112","low watermark order");

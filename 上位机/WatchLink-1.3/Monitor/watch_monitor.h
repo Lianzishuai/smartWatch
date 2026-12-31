@@ -175,6 +175,19 @@ uint16_t wlmon_frame(uint8_t *dst,uint16_t capacity,const uint32_t *lv_pool)
             if (t->xHandle==idle_task) { r[19]|=4; ++idle; }
             unsigned k=0;
             while (k<19 && t->pcTaskName[k]) { r[20+k]=(uint8_t)t->pcTaskName[k]; ++k; }
+#ifdef WLMON_STACK_POINTER
+            /* Optional downward-growing stack snapshot. Keep the v1 NUL name
+             * intact. Byte 36 = A5, then 24-bit LE bytes used, never an address.
+             * Old firmware zero-fills the padding; unknown readings stay blank. */
+            if (k < 16 && s && s->size && s->size <= 0xffffffu && t->pxStackBase) {
+                uintptr_t base=(uintptr_t)t->pxStackBase;
+                uintptr_t sp=WLMON_STACK_POINTER(t->xHandle);
+                if (sp>=base && sp-base<=s->size && (sp-base)%sizeof(StackType_t)==0) {
+                    uint32_t used=s->size-(uint32_t)(sp-base);
+                    wl_u32(r+36,(used<<8)|0xa5u);
+                }
+            }
+#endif
         }
         wl_u32(p+12,p[2]);
         uint8_t ok=(!wl_missing && idle==1 && ms>=250 && ms<=4500 &&

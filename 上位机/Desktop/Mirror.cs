@@ -49,6 +49,7 @@ namespace WatchLink
         internal sealed class Entry
         {
             internal uint Id, Elapsed, Size, Low;
+            internal uint? CurrentBytes;
             internal int Priority, State, Kind;
             internal bool Idle;
             internal string Name;
@@ -91,6 +92,11 @@ namespace WatchLink
                     (row.Size!=0 && row.Low>row.Size)) return null;
                 var name=new List<byte>(20);
                 for(int j=0;j<20 && b[q+20+j]!=0;j++) name.Add(b[q+20+j]);
+                // v1 任务名以零结束，短名称的尾部可附带栈快照。旧固件填零。
+                if(name.Count<16 && b[q+36]==0xA5 && row.Size>0) {
+                    uint used=Read(k+36)>>8;
+                    if(used<=row.Size && (used & 3u)==0) row.CurrentBytes=used;
+                }
                 row.Name=System.Text.Encoding.UTF8.GetString(name.ToArray()).Replace("\r"," ").Replace("\n"," ").Replace("\t"," ");
                 if(row.Name.Length==0) row.Name="(未命名)";
                 if(row.Idle) {

@@ -1,7 +1,7 @@
 <Window x:Class="WatchLink.MainWindow" x:Name="Shell"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:local="clr-namespace:WatchLink"
- Title="WatchLink 1.3 · STM32U575 串口控制台" Width="1112" Height="784" WindowStartupLocation="CenterScreen"
+ Title="WatchLink 1.3.1 · STM32U575 串口控制台" Width="1112" Height="784" WindowStartupLocation="CenterScreen"
  Background="#F2F5F8" Foreground="#17293A" FontFamily="Microsoft YaHei UI" FontSize="14"
  UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
  <Window.Resources>

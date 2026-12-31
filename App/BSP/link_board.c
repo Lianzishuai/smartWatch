@@ -7,6 +7,21 @@
 #define WLMON_HEAP4
 static volatile bool task_clock;
 #define WLMON_US() (task_clock ? TIM5->CNT : 0u)
+/* Cortex-M33 任务栈向低地址增长。调度暂停时，仅本任务的实时 PSP
+ * 有效，其他任务使用 PendSV 保存到 TCB 首字段的栈指针。 */
+#include <string.h>
+#if portSTACK_GROWTH != -1 || configMAX_TASK_NAME_LEN > 16
+#error "Check stack growth and task record layout for this port"
+#endif
+static uintptr_t watch_stack_pointer(TaskHandle_t task)
+{
+    if (task == xTaskGetCurrentTaskHandle()) return (uintptr_t)__get_PSP();
+    const volatile StackType_t *saved;
+    /* 本工程 FreeRTOS tasks.c 要求 pxTopOfStack 为 TCB 第一项。 */
+    memcpy(&saved, task, sizeof saved);
+    return (uintptr_t)saved;
+}
+#define WLMON_STACK_POINTER(t) watch_stack_pointer(t)
 #define WLMON_IMPLEMENTATION
 #include "watch_monitor.h"
 
