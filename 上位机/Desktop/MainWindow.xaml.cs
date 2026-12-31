@@ -510,7 +510,7 @@ namespace WatchLink
                 "④「系统资源」显示实时任务列表、最近 60 秒的 CPU 负载及内存。用配套 smartWatch.hex 查看当前栈和历史峰值，切回镜像仍记录 CPU。\n\n"+
                 "⑤ 无屏幕项目请勾选「仅监控」并选择波特率。固件需主动发送通用任务帧。\n\n"+
                 "烧录仅适用于配套固件及 STM32U575RI 默认非安全启动配置。\n镜像 921600 8N1    ·    系统串口烧录 115200 8E1",
-                "WatchLink 1.3.1   ·   接线与使用", MessageBoxButton.OK, MessageBoxImage.Information);
+                "WatchLink 1.3.2   ·   接线与使用", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 }

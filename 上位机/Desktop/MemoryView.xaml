@@ -95,7 +95,7 @@
   </Grid>
   <Border Grid.Row="2" Style="{DynamicResource Card}" Padding="20,14">
    <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="34"/><RowDefinition/><RowDefinition Height="34"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="34"/><RowDefinition/><RowDefinition Height="53"/></Grid.RowDefinitions>
     <StackPanel Orientation="Horizontal">
      <Path Stroke="#087D72" Data="M1 6 L10 1 19 6 10 11 Z M1 10 L10 15 19 10 M1 14 L10 19 19 14" Margin="0,0,9,0"/>
      <TextBlock Text="任务管理器" Style="{DynamicResource Heading}"/>
@@ -171,8 +171,11 @@
      </ItemsControl>
     </ScrollViewer>
     <TextBlock Grid.Row="2" x:Name="TableEmpty" HorizontalAlignment="Center" Style="{StaticResource Hint}" Text="等待任务列表"/>
-    <Border Grid.Row="3" Background="#F1F6FA" CornerRadius="7" Margin="0,4,0,0" Padding="12,0">
-     <TextBlock Style="{StaticResource Hint}" Text="当前栈约每 1.5 秒采样，暂停运行的任务取切出时保存的栈指针。峰值保留历史记录，横线表示无数据。"/>
+    <Border Grid.Row="3" x:Name="SafetyPanel" Background="#F1F6FA" CornerRadius="7" Margin="0,4,0,0" Padding="12,0">
+     <StackPanel VerticalAlignment="Center">
+      <TextBlock x:Name="WarningText" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="等待内存数据"/>
+      <TextBlock x:Name="FaultText" FontSize="12" Margin="0,2,0,0" Foreground="#425C73" TextTrimming="CharacterEllipsis" Text="等待看门狗状态"/>
+     </StackPanel>
     </Border>
    </Grid>
   </Border>

@@ -1,4 +1,10 @@
 #include "watch_link.h"
+#include <string.h>
+void guard_report(uint8_t *p)
+{
+    const uint8_t simulated[20]={1,1,2,0,'t','a','s','k','H','e','a','l','t','h'};
+    memcpy(p,simulated,sizeof simulated);
+}
 extern int ticks;
 void board_memory(LinkMemory *s) {
     s->valid=0x3d;

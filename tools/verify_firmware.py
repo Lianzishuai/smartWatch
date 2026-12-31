@@ -42,6 +42,11 @@ for irq, owner in {
         }.items():
     vector = unpack_from('<I', flash, 4*slots.index(irq))[0]
     assert functions[irq] == (vector, owner) and vector & 1, irq
+for fn in ('guard_start','guard_check','guard_report','guard_failure'):
+    assert functions[fn][1]=='watch_guard', fn
+for fn in ('vApplicationMallocFailedHook','vApplicationStackOverflowHook'):
+    assert functions[fn][1]=='app_freertos',fn
+assert 'heap_4.o(.text.pvPortMalloc) refers to app_freertos.o(.text.vApplicationMallocFailedHook)' in symbols
 for task in 'LVGL Motion Health Environment Clock WatchLink Heartbeat'.split():
     assert functions['StartTask_' + task][1] == 'app_freertos'
 for symbol in ('watch_ui_sync motion_tick health_tick environment_tick clock_tick link_poll '
@@ -59,4 +64,4 @@ if local.exists():
         expected = b'AT+CWJAP="' + fields[b'SSID'] + b'","' + fields[b'PASSWORD'] + b'"\r\n'
         assert expected in flash, 'Build does not match local Wi-Fi configuration'
         print('Local Wi-Fi configuration matched')
-print('HEX and map OK: 8 vectors, 7 tasks, WatchLink 1.3.1 monitor, sensor and transport functions')
+print('HEX and map OK: 8 vectors, 7 tasks, WatchLink 1.3.2 guard + monitor, sensor and transport functions')

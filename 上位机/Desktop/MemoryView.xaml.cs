@@ -36,6 +36,7 @@ namespace WatchLink
             public string StateBackground {get;}="#ECF1F6";
             public string Priority {get;}="—";
             public int PriorityValue {get;}
+            public double LivePercent {get;}
             public uint? CurrentBytes {get;}
             public string CurrentStack {get;}="—";
             public string CurrentRatio {get;}="";
@@ -61,7 +62,8 @@ namespace WatchLink
                 CurrentBytes=task.CurrentBytes;
                 if(CurrentBytes.HasValue && task.Size>0) {
                     CurrentStack=CurrentBytes.Value.ToString("N0");
-                    CurrentRatio=(100.0*CurrentBytes.Value/task.Size).ToString("0.#")+"%";
+                    LivePercent=100.0*CurrentBytes.Value/task.Size;
+                    CurrentRatio=LivePercent.ToString("0.#")+"%";
                 }
                 MarginBytes=task.Low;
                 Free=task.Low.ToString("N0");
@@ -94,6 +96,7 @@ namespace WatchLink
                 Free=m.Free.ToString("N0");
                 if(i<2)
                 {
+                    if(Percent>=90) Ink="#C84D38"; else if(Percent>=80) Ink="#B87612";
                     Summary="已占 "+Words(m.Used)+"  /  "+Words(m.Capacity);
                     Detail=extra+Words(m.Extra);
                     Details=$"1 字 = 4 字节\n总量 {Words(m.Capacity)}，已占 {Words(m.Used)}，可用 {Words(m.Free)}，{extra}{Words(m.Extra)}";
@@ -101,8 +104,8 @@ namespace WatchLink
                 }
                 else
                 {
-                    if(Percent>=90) Ink="#C84D38";
-                    else if(Percent>=75) Ink="#B87612";
+                    if(Percent>=90 || m.Free<=64) Ink="#C84D38";
+                    else if(Percent>=80 || m.Free<=128) Ink="#B87612";
                     Details=$"分配 {Capacity} B − 历史最小余量 {Free} B = 估算峰值 {Used} B";
                 }
             }
@@ -132,6 +135,38 @@ namespace WatchLink
             if(Stacks!=null) { TaskScroll.ScrollToTop(); RefreshTasks(); }
         }
 
+        private void ShowProtection(Row[] rows)
+        {
+            var warnings=new System.Collections.Generic.List<string>();
+            bool critical=false;
+            for(int i=0;i<2;i++) {
+                var m=memory?.Rows[i];
+                if(m==null || m.Capacity==0) continue;
+                double pct=100.0*m.Free/m.Capacity;
+                if(pct<=20) {
+                    critical|=pct<=10;
+                    warnings.Add((i==0?"FreeRTOS 堆":"LVGL 池")+$"剩余 {pct:0.#}%");
+                }
+            }
+            foreach(var r in rows) {
+                if(r.MarginBytes==uint.MaxValue) continue;
+                double used=Math.Max(r.Percent,r.LivePercent);
+                if(used>=80 || r.MarginBytes<=128) {
+                    critical|=used>=90 || r.MarginBytes<=64;
+                    warnings.Add(r.Name+" 栈"+(r.LivePercent>r.Percent ? $"当前 {r.LivePercent:0.#}%" : $"最少余 {r.Free} B"));
+                }
+            }
+            bool alert=warnings.Count!=0;
+            WarningText.Text=alert ? (critical?"严重预警  ":"余量预警  ")+string.Join("  ·  ",warnings) :
+                (memory?.Rows[0]==null && memory?.Rows[1]==null && rows.Length==0 ? "等待内存数据" :
+                  "已上报数据未触发预警  ·  堆剩余 ≤20% 或栈占用 ≥80%、最小余量 ≤128 B 时提醒");
+            WarningText.ToolTip=WarningText.Text.Replace("  ·  ","\n");
+            WarningText.Foreground=critical?Brushes.Firebrick:alert?Brushes.DarkGoldenrod:Brushes.Teal;
+            SafetyPanel.Background=critical?Brushes.MistyRose:alert?Brushes.Cornsilk:Brushes.AliceBlue;
+            FaultText.Text=tasks?.Protection ?? "看门狗状态未上报";
+            FaultText.ToolTip=FaultText.Text;
+        }
+
         private void RefreshTasks()
         {
             bool legacy=tasks==null && (memory!=null || current!=null);
@@ -151,6 +186,7 @@ namespace WatchLink
             if(SortPicker.SelectedIndex==2) rows=rows.OrderByDescending(t=>t.PriorityValue).ToArray();
             if(SortPicker.SelectedIndex==3) rows=rows.OrderBy(t=>t.MarginBytes).ToArray();
             if(SortPicker.SelectedIndex==4) rows=rows.OrderByDescending(t=>t.CurrentBytes).ToArray();
+            ShowProtection(rows);
             Stacks.ItemsSource=rows;
         }
 

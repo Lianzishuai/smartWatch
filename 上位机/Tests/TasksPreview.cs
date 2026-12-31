@@ -131,6 +131,10 @@ class TasksPreview
             check(field(0,"CurrentStack")=="—","legacy frame lacks stack sample");
             taskFrame(File.ReadAllBytes("monitorBase.task"),241100);
             check(rows.Items.Count==9 && field(8,"Name")=="taskHeartbeat" && field(8,"CurrentStack")=="160","heartbeat task");
+            var warning=(TextBlock)panel.FindName("WarningText");
+            var fault=(TextBlock)panel.FindName("FaultText");
+            check(warning.Text.Contains("严重预警") && warning.Text.Contains("taskEnvironment"),"stack warning");
+            check(fault.Text.Contains("任务栈溢出") && fault.Text.Contains("taskHealth"),"saved fault");
             string peak=field(0,"Used");
             check(field(0,"CurrentStack")=="512","initial SP");
             taskFrame(File.ReadAllBytes("monitorLive.task"),241200);
@@ -153,6 +157,7 @@ class TasksPreview
             var scroll=(ScrollViewer)panel.FindName("TaskScroll");
             scroll.ScrollToEnd();Save(window,"Scrolled",950,700);
             taskFrame(File.ReadAllBytes("reuse.task"),242500);
+            check(fault.Text.Contains("未上报"),"old firmware clears fault display");
             check(field(7,"Number")=="55" && field(7,"Name")=="Replacement","reused handle");
             taskFrame(File.ReadAllBytes("removed.task"),244000);
             check(rows.Items.Count==7,"deleted");
@@ -160,8 +165,15 @@ class TasksPreview
             taskFrame(File.ReadAllBytes("overflow.task"),247000);
             check(rows.Items.Count==0 && ((TextBlock)panel.FindName("CountText")).Text.Contains("超过"),"overflow");
             taskFrame(File.ReadAllBytes("back.task"),248500);check(rows.Items.Count==4,"recovery");
+            taskFrame(File.ReadAllBytes("guard200.task"),248510);
+            check(warning.Text.Contains("余量预警") && warning.Text.Contains("FreeRTOS") && warning.Text.Contains("LVGL"),"20% warning");
+            taskFrame(File.ReadAllBytes("guard100.task"),248520);
+            check(warning.Text.Contains("严重预警") && fault.Text.Contains("taskClock"),"10% critical and watchdog");
+            taskFrame(File.ReadAllBytes("guard201.task"),248530);
+            check(warning.Text.Contains("未触发预警") && fault.Text.Contains("暂无故障"),"warning recovery");
+            Console.WriteLine("Guard: pool thresholds, recovery, stale, stack fault and watchdog report OK");
             call("UpdateTasks",new object[]{253100L});
-            check(rows.Items.Count==0 && cpu.Text=="—","passive expired");
+            check(rows.Items.Count==0 && cpu.Text=="—" && fault.Text.Contains("未上报") && warning.Text.Contains("等待"),"passive expired");
             call("Disconnect",new object[]{"结束测试",false});
             Console.WriteLine("Dynamic: passive mode / 8 rows / UTF-8 / states / sorting / reuse / deletion / capacity / expiry OK");
             Console.WriteLine("WPF: tabs / offline / legacy 1.0 and 1.1 / baseline / 60s history / stale / recovery / disconnect OK");

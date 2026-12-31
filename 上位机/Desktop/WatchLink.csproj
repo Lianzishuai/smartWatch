@@ -7,7 +7,7 @@
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <ApplicationIcon>WatchLink.ico</ApplicationIcon>
-    <Version>1.3.1</Version>
+    <Version>1.3.2</Version>
     <Product>WatchLink</Product>
     <Description>STM32U575 串口控制台</Description>
     <NuGetAudit>false</NuGetAudit>

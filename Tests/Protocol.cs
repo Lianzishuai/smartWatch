@@ -182,6 +182,18 @@ class Protocol {
         catch(Exception e) { Console.WriteLine(e); return 1; }
     }
     static void Verify() {
+        // 独立构造阈值边界与看门狗记录，交给 WPF 自动化回放。
+        foreach (int free in new[]{201,200,100}) {
+            byte[] body=new byte[40], guard=new byte[20];
+            body[0]=1;body[1]=2|8|16;body[3]=24;
+            for(int pool=16;pool<=28;pool+=12) {
+                BitConverter.GetBytes(1000).CopyTo(body,pool);
+                BitConverter.GetBytes(free).CopyTo(body,pool+4);
+            }
+            guard[0]=guard[1]=1;
+            if(free==100) {guard[2]=1;guard[3]=16;}
+            File.WriteAllBytes("guard"+free+".task",Packet.Make(0x86,guard).Concat(Packet.Make(0x85,body)).ToArray());
+        }
         var image=FirmwareImage.Load("../../MDK-ARM/smartWatch/smartWatch.hex");
         Console.WriteLine("WatchLink HEX accepted: "+image.Size+" bytes, "+image.Pages.Count+" pages");
         var rom=new Rom();
@@ -233,6 +245,7 @@ class Protocol {
                 Check(t!=null && t.Total==9 && t.Rows.Count==9 && !t.Overflow,name+" count");
                 Check(t.Rows.Count(r=>r.Idle)==1 && t.Rows.All(r=>r.Size>0 && r.Low<=r.Size),name+" stacks");
                 Check(t.Rows.Single(r=>r.Name=="taskHealth").Size==6144 && t.Rows.Single(r=>r.Name=="Tmr Svc").Size==2048,name+" sizes");
+                Check(t.Protection!=null && t.Protection.Contains("任务栈溢出") && t.Protection.Contains("taskHealth"),name+" protection");
                 Check(t.Rows[8].Name=="taskHeartbeat" && t.Rows[8].Size==1024 && t.Rows[8].CurrentBytes==160,name+" heartbeat");
                 Check(t.Rows[0].CurrentBytes==(name=="monitorBase"?512u:768u) && t.Rows[0].Low==8352,name+" live vs peak");
                 Check(t.Rows[7].CurrentBytes==null && t.Rows[6].Name=="taskEnvironment",name+" invalid SP and 15-byte name");

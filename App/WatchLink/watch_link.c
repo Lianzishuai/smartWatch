@@ -1,5 +1,6 @@
 #include "watch_link.h"
 #include "watch_display.h"
+#include "watch_guard.h"
 #include <string.h>
 #include "lvgl.h"
 
@@ -134,6 +135,7 @@ static bool send_packet(uint8_t type, int size)
 /* Requests are opt-in: a v1 desktop never gets an unknown packet.
  * The LVGL owner samples outside critical sections. Only a short snapshot copy
  * crosses task boundaries. No heap allocation, second UART writer or DMA wait. */
+static bool guard_pending;
 static volatile bool mem_request, mem_pending, task_mode;
 static uint32_t task_at;
 static uint16_t task_length;
@@ -158,6 +160,7 @@ static void memory_reset(void)
     cpu_reset();
     if (task_mode) board_tasks_stop();
     board_lock();
+    guard_pending=false;
     task_mode=false;
     task_length=0;
     mem_request = mem_pending = false;
@@ -224,6 +227,7 @@ static void command(uint8_t type, const uint8_t *data, int n, uint32_t now)
         board_unlock();
     }
     else if (type == 5 && !n) { online = false; memory_reset(); release_mouse(); }
+    else if (type==9 && !n) guard_pending=true;
     else if (type==8 && !n) {
         if (!task_mode || now-task_at>=1000u) {
             if (!task_mode) cpu_reset();
@@ -332,6 +336,12 @@ void link_poll(uint32_t now)
             cursor = serial_no = 0;
             restart = false;
         }
+        return;
+    }
+    /* 仅新上位机显式请求时发送，避免旧版将未知帧判为镜像丢包。 */
+    if (guard_pending) {
+        guard_report(tx+5);
+        if (send_packet(0x86,20)) guard_pending=false;
         return;
     }
     if (cpu_pending) {

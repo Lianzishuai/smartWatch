@@ -34,7 +34,7 @@ namespace WatchLink
         {
             var output=new List<byte>(21);
             output.AddRange(Make(2));
-            if(tasks) output.AddRange(Make(8));
+            if(tasks) { output.AddRange(Make(9)); output.AddRange(Make(8)); }
             if(memory) output.AddRange(Make(6));
             if(cpu) output.AddRange(Make(7));
             return output.ToArray();
@@ -57,6 +57,7 @@ namespace WatchLink
         internal readonly List<Entry> Rows=new List<Entry>();
         internal readonly MemorySample Pools=new MemorySample();
         internal readonly CpuSample Cpu=new CpuSample();
+        internal string Protection;
         internal uint Total, Retired;
         internal int Limit;
         internal bool Overflow;
@@ -189,6 +190,26 @@ namespace WatchLink
         internal MemorySample Memory { get; private set; }
         internal CpuSample Cpu { get; private set; }
         internal TaskSnapshot Tasks { get; private set; }
+        private string pendingProtection;
+        private static string ReadProtection(IList<byte> b,int p,int n)
+        {
+            if(n!=20 || b[p]!=1 || b[p+1]>1 || b[p+2]>6 || b[p+3]>63 || b[p+19]!=0) return null;
+            string status=b[p+1]==1 ? "独立看门狗已启用" : "独立看门狗未启用";
+            int reason=b[p+2];
+            if(reason==0) return status+"  ·  暂无故障记录";
+            string[] reasons={"","看门狗超时","任务栈溢出","FreeRTOS 堆申请失败","LVGL 断言","FreeRTOS 断言","HardFault"};
+            var names=new List<string>();
+            if(reason==1) {
+                string[] units={"taskLVGL","taskMotion","taskHealth","taskEnvironment","taskClock","taskWatchLink"};
+                for(int i=0;i<units.Length;i++) if((b[p+3] & (1<<i))!=0) names.Add(units[i]);
+            } else {
+                var chars=new List<byte>();
+                for(int i=4;i<19 && b[p+i]!=0;i++) chars.Add(b[p+i]);
+                if(chars.Count!=0) names.Add(System.Text.Encoding.UTF8.GetString(chars.ToArray()).Replace("\n"," ").Replace("\r"," "));
+            }
+            return status+"  ·  最近故障  "+reasons[reason]+(names.Count==0 ? "" :
+                (reason==1 ? "，上次检查未报到  " : "  ")+string.Join("、",names));
+        }
         private readonly bool taskOnly;
         internal Mirror(bool taskOnly=false) { this.taskOnly=taskOnly; }
         private int expected = -1;
@@ -209,8 +230,15 @@ namespace WatchLink
                 { ++p; Resync = true; continue; }
                 // A telemetry frame is not a tile or heartbeat. It cannot complete
                 // a sync, reset the tile sequence, or keep a dead mirror online.
-                if(fifo[p+2]==0x85) {
-                    if(taskOnly || Ready) Tasks=TaskSnapshot.Parse(fifo,p+5,n) ?? Tasks;
+                if(fifo[p+2]==0x86) {
+                    if(taskOnly || Ready) pendingProtection=ReadProtection(fifo,p+5,n);
+                }
+                else if(fifo[p+2]==0x85) {
+                    if(taskOnly || Ready) {
+                        var next=TaskSnapshot.Parse(fifo,p+5,n);
+                        if(next!=null) { next.Protection=pendingProtection; Tasks=next; }
+                        pendingProtection=null;
+                    }
                 }
                 else if(taskOnly) { /* passive monitor ignores unrelated traffic */ }
                 else if (fifo[p+2] == 0x83) {
@@ -234,7 +262,7 @@ namespace WatchLink
                 {
                     Memory = null;
                     Cpu = null;
-                    Tasks = null;
+                    Tasks = null; pendingProtection=null;
                     Received = expected = 0;
                     Resync = false;
                     Array.Clear(Pixels, 0, Pixels.Length);
