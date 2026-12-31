@@ -47,6 +47,12 @@ static void icon(const lv_img_dsc_t *img, int x, int y, unsigned color)
     lv_draw_img(dc,&d,&a,img);
 }
 
+/* 表盘和时间设置页共用连接状态，联网后即变绿，无需等待 RTC 校准。 */
+static void wifi_icon(int x, int y, bool connected)
+{
+    icon(&ic_wifi,x,y,connected ? GREEN : GRAY);
+}
+
 static int width(const lv_font_t *font, const char *s)
 {
     return lv_txt_get_width(s,strlen(s),font,0,LV_TEXT_FLAG_NONE);
@@ -159,7 +165,7 @@ static void home(const Watch *w)
     }
     if (w->data.health.state==RECHECK)
         text(228,21,&ui18,GOLD,"重新确认");
-    icon(&ic_wifi,276,11,w->data.clock.connected ? WHITE : GRAY);
+    wifi_icon(276,11,w->data.clock.connected);
     rect(196,44,112,62,10,PANEL,1);
     icon(&ic_temp,209,47,GOLD);
     icon(&ic_water,209,76,CYAN);
@@ -291,7 +297,7 @@ static void clock_page(const Watch *w)
     const ClockData *c=&w->data.clock;
     if (c->valid) clock_text(c->seconds*1000,71);
     else text(160,71,&ui48,WHITE,"--:--:--");
-    icon(&ic_wifi,78,95,c->connected ? GREEN : GRAY);
+    wifi_icon(78,95,c->connected);
     text(184,105,&ui18,WHITE,c->connected ? "无线已连接" : c->syncing ? "无线连接中" : "无线未连接");
     icon(&ic_rtc,79,126,c->valid ? GREEN : GRAY);
     const char *status=c->syncing ? (c->udp && c->connected ? "兼容校时中" : "RTC 同步中") :

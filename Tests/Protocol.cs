@@ -209,6 +209,18 @@ class Protocol {
             Check(m.Ready && !m.Resync && m.Brightness==s[3],name+" protocol/brightness");
             byte[] lcd=File.ReadAllBytes("frame"+k.ToString("D2")+".lcd");
             for(int i=0;i<lcd.Length;i++) if(lcd[i]!=m.Pixels[i^1]) throw new Exception(name+" pixel "+(i/2));
+            // 只检查 Wi-Fi 图标内部的实色像素，避开抗锯齿边缘。
+            if(name=="home" || name=="time" || name=="disconnected" || name=="noCalendar" || name=="udpHome") {
+                bool settings=name=="time" || name=="disconnected";
+                int x=settings?78:276, y=settings?95:11;
+                int expectedColor=(name=="disconnected" || name=="noCalendar") ? 0x6b2d : 0xb7e0;
+                int matches=0;
+                for(int row=0;row<20;row++) for(int col=0;col<32;col++) {
+                    int offset=2*((y+row)*320+x+col);
+                    if((m.Pixels[offset] | m.Pixels[offset+1]<<8)==expectedColor) matches++;
+                }
+                Check(matches>=80,name+" Wi-Fi icon color");
+            }
             File.WriteAllBytes(name+".565",m.Pixels);
             if(name=="logOlder") Check(s[22]==3,name);
             if(name=="logAnchored") Check(s[22]==4,name);
