@@ -130,6 +130,7 @@ class TasksPreview
             check(field(1,"State")=="运行" && field(6,"State")=="挂起" && field(2,"State")=="就绪" && field(4,"State")=="阻塞","task states");
             check(field(0,"CurrentStack")=="—","legacy frame lacks stack sample");
             taskFrame(File.ReadAllBytes("monitorBase.task"),241100);
+            check(rows.Items.Count==9 && field(8,"Name")=="taskHeartbeat" && field(8,"CurrentStack")=="160","heartbeat task");
             string peak=field(0,"Used");
             check(field(0,"CurrentStack")=="512","initial SP");
             taskFrame(File.ReadAllBytes("monitorLive.task"),241200);

@@ -61,6 +61,8 @@ void Error_Handler(void);
 #define LCD_DC_GPIO_Port GPIOA
 #define LCD_BL_Pin GPIO_PIN_10
 #define LCD_BL_GPIO_Port GPIOB
+#define SYS_LED_Pin GPIO_PIN_4
+#define SYS_LED_GPIO_Port GPIOC
 #define MOTOR_Pin GPIO_PIN_7
 #define MOTOR_GPIO_Port GPIOC
 #define LCD_RST_Pin GPIO_PIN_8

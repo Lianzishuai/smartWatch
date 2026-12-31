@@ -37,7 +37,7 @@ void board_cpu_sample(CpuWindow *out,uint32_t tick)
 }
 #include "monitor_mock.h"
 uint16_t board_task_frame(uint8_t *out,uint16_t cap,const uint32_t *lv) {
-    if (!live) seed(8);
+    if (!live) seed(9);
     schedule((unsigned)ticks);
     return wlmon_frame(out,cap,lv);
 }

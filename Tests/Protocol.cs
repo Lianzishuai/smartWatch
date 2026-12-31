@@ -218,9 +218,10 @@ class Protocol {
             if(name=="monitorBase" || name=="monitorLive") {
                 File.WriteAllBytes(name+".task",bytes.Skip(start).Take(pos-start).ToArray());
                 var t=m.Tasks;
-                Check(t!=null && t.Total==8 && t.Rows.Count==8 && !t.Overflow,name+" count");
+                Check(t!=null && t.Total==9 && t.Rows.Count==9 && !t.Overflow,name+" count");
                 Check(t.Rows.Count(r=>r.Idle)==1 && t.Rows.All(r=>r.Size>0 && r.Low<=r.Size),name+" stacks");
                 Check(t.Rows.Single(r=>r.Name=="taskHealth").Size==6144 && t.Rows.Single(r=>r.Name=="Tmr Svc").Size==2048,name+" sizes");
+                Check(t.Rows[8].Name=="taskHeartbeat" && t.Rows[8].Size==1024 && t.Rows[8].CurrentBytes==160,name+" heartbeat");
                 Check(t.Rows[0].CurrentBytes==(name=="monitorBase"?512u:768u) && t.Rows[0].Low==8352,name+" live vs peak");
                 Check(t.Rows[7].CurrentBytes==null && t.Rows[6].Name=="taskEnvironment",name+" invalid SP and 15-byte name");
                 Check(t.Pools.Rows[0].Capacity==65536 && t.Pools.Rows[1].Capacity>0,name+" pools");

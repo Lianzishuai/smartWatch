@@ -60,12 +60,14 @@ extern osThreadId_t taskHealthHandle;
 extern osThreadId_t taskEnvironmentHandle;
 extern osThreadId_t taskClockHandle;
 extern osThreadId_t taskWatchLinkHandle;
+extern osThreadId_t taskHeartbeatHandle;
 
 /* Exported function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
 
 /* USER CODE END FunctionPrototypes */
 
+void StartTask_Heartbeat(void *argument);
 void StartTask_LVGL(void *argument);
 void StartTask_Motion(void *argument);
 void StartTask_Health(void *argument);
