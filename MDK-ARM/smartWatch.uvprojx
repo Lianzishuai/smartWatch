@@ -134,10 +134,10 @@
             <RunIndependent>0</RunIndependent>
             <UpdateFlashBeforeDebugging>1</UpdateFlashBeforeDebugging>
             <Capability>1</Capability>
-            <DriverSelection>4101</DriverSelection>
+            <DriverSelection>4098</DriverSelection>
           </Flash1>
           <bUseTDR>1</bUseTDR>
-          <Flash2>BIN\UL2V8M.DLL</Flash2>
+          <Flash2>STLink\ST-LINKIII-KEIL_SWO.dll</Flash2>
           <Flash3></Flash3>
           <Flash4></Flash4>
           <pFcarmOut></pFcarmOut>
@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32U575xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32U5xx_HAL_Driver/Inc;../Drivers/STM32U5xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32U5xx/Include;../Drivers/CMSIS/Include;../Middlewares/Third_Party/FreeRTOS/Source/include/;../Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM33_NTZ/non_secure/;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/;../Middlewares/Third_Party/CMSIS/RTOS2/Include/;../App;../Middlewares/Third_Party/lvgl</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32U5xx_HAL_Driver/Inc;../Drivers/STM32U5xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32U5xx/Include;../Drivers/CMSIS/Include;../Middlewares/Third_Party/FreeRTOS/Source/include/;../Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM33_NTZ/non_secure/;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/;../Middlewares/Third_Party/CMSIS/RTOS2/Include/;../App;../Middlewares/Third_Party/lvgl;../App/BSP;../App/Model;../App/Sensors;../App/Services;../App/UI;../App/WatchLink</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -1336,32 +1336,262 @@
           </Files>
         </Group>
         <Group>
-          <GroupName>Watch/App</GroupName>
+          <GroupName>Watch/BSP</GroupName>
           <Files>
+            <File>
+              <FileName>link_board.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/BSP/link_board.c</FilePath>
+            </File>
+            <File>
+              <FileName>watch_board.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/BSP/watch_board.c</FilePath>
+            </File>
             <File>
               <FileName>watch_display.c</FileName>
               <FileType>1</FileType>
-              <FilePath>../App/watch_display.c</FilePath>
+              <FilePath>../App/BSP/watch_display.c</FilePath>
             </File>
             <File>
               <FileName>watch_display.h</FileName>
               <FileType>5</FileType>
-              <FilePath>../App/watch_display.h</FilePath>
+              <FilePath>../App/BSP/watch_display.h</FilePath>
+            </File>
+            <File>
+              <FileName>wifi_uart.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/BSP/wifi_uart.c</FilePath>
+            </File>
+            <File>
+              <FileName>wifi_uart.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/BSP/wifi_uart.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Watch/Model</GroupName>
+          <Files>
+            <File>
+              <FileName>watch_data.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Model/watch_data.c</FilePath>
+            </File>
+            <File>
+              <FileName>watch_data.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/Model/watch_data.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Watch/Sensors</GroupName>
+          <Files>
+            <File>
+              <FileName>ap3216c.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Sensors/ap3216c.c</FilePath>
+            </File>
+            <File>
+              <FileName>ap3216c.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/Sensors/ap3216c.h</FilePath>
+            </File>
+            <File>
+              <FileName>distance_model.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/Sensors/distance_model.h</FilePath>
+            </File>
+            <File>
+              <FileName>max30102.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Sensors/max30102.c</FilePath>
+            </File>
+            <File>
+              <FileName>max30102.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/Sensors/max30102.h</FilePath>
+            </File>
+            <File>
+              <FileName>maxim_algorithm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Sensors/maxim_algorithm.c</FilePath>
+            </File>
+            <File>
+              <FileName>maxim_algorithm.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/Sensors/maxim_algorithm.h</FilePath>
+            </File>
+            <File>
+              <FileName>mpu6050.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Sensors/mpu6050.c</FilePath>
+            </File>
+            <File>
+              <FileName>mpu6050.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/Sensors/mpu6050.h</FilePath>
+            </File>
+            <File>
+              <FileName>sensor_bus.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/Sensors/sensor_bus.h</FilePath>
+            </File>
+            <File>
+              <FileName>sht20.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Sensors/sht20.c</FilePath>
+            </File>
+            <File>
+              <FileName>sht20.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/Sensors/sht20.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Watch/Services</GroupName>
+          <Files>
+            <File>
+              <FileName>clock_store.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Services/clock_store.c</FilePath>
+            </File>
+            <File>
+              <FileName>clock_store.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/Services/clock_store.h</FilePath>
+            </File>
+            <File>
+              <FileName>environment.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Services/environment.c</FilePath>
+            </File>
+            <File>
+              <FileName>health.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Services/health.c</FilePath>
+            </File>
+            <File>
+              <FileName>motion.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Services/motion.c</FilePath>
+            </File>
+            <File>
+              <FileName>time_service.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Services/time_service.c</FilePath>
+            </File>
+            <File>
+              <FileName>watch_services.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/Services/watch_services.h</FilePath>
+            </File>
+            <File>
+              <FileName>wifi_local.example.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/Services/wifi_local.example.h</FilePath>
+            </File>
+            <File>
+              <FileName>wifi_rtc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Services/wifi_rtc.c</FilePath>
+            </File>
+            <File>
+              <FileName>wifi_rtc.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/Services/wifi_rtc.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Watch/UI</GroupName>
+          <Files>
+            <File>
+              <FileName>assets.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/UI/assets.c</FilePath>
+            </File>
+            <File>
+              <FileName>assets.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/UI/assets.h</FilePath>
+            </File>
+            <File>
+              <FileName>model.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/UI/model.h</FilePath>
+            </File>
+            <File>
+              <FileName>pages.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/UI/pages.c</FilePath>
+            </File>
+            <File>
+              <FileName>pages.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/UI/pages.h</FilePath>
+            </File>
+            <File>
+              <FileName>render.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/UI/render.c</FilePath>
             </File>
             <File>
               <FileName>watch_ui.c</FileName>
               <FileType>1</FileType>
-              <FilePath>../App/watch_ui.c</FilePath>
+              <FilePath>../App/UI/watch_ui.c</FilePath>
             </File>
             <File>
               <FileName>watch_ui.h</FileName>
               <FileType>5</FileType>
-              <FilePath>../App/watch_ui.h</FilePath>
+              <FilePath>../App/UI/watch_ui.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Watch/WatchLink</GroupName>
+          <Files>
+            <File>
+              <FileName>watch_link.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/WatchLink/watch_link.c</FilePath>
+            </File>
+            <File>
+              <FileName>watch_link.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/WatchLink/watch_link.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Watch/Platform</GroupName>
+          <Files>
+            <File>
+              <FileName>FreeRTOSConfig.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../Core/Inc/FreeRTOSConfig.h</FilePath>
             </File>
             <File>
               <FileName>lv_conf.h</FileName>
               <FileType>5</FileType>
               <FilePath>../Core/Inc/lv_conf.h</FilePath>
+            </File>
+            <File>
+              <FileName>rtc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/rtc.c</FilePath>
+            </File>
+            <File>
+              <FileName>stm32u5xx_hal_rtc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Drivers/STM32U5xx_HAL_Driver/Src/stm32u5xx_hal_rtc.c</FilePath>
+            </File>
+            <File>
+              <FileName>stm32u5xx_hal_rtc_ex.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Drivers/STM32U5xx_HAL_Driver/Src/stm32u5xx_hal_rtc_ex.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -2357,31 +2587,6 @@
               <FileName>lv_textarea.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Middlewares/Third_Party/lvgl/src/widgets/lv_textarea.c</FilePath>
-            </File>
-          </Files>
-        </Group>
-        <Group>
-          <GroupName>LVGL/widgets demo</GroupName>
-          <Files>
-            <File>
-              <FileName>img_clothes.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>../Middlewares/Third_Party/lvgl/demos/widgets/assets/img_clothes.c</FilePath>
-            </File>
-            <File>
-              <FileName>img_demo_widgets_avatar.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>../Middlewares/Third_Party/lvgl/demos/widgets/assets/img_demo_widgets_avatar.c</FilePath>
-            </File>
-            <File>
-              <FileName>img_lvgl_logo.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>../Middlewares/Third_Party/lvgl/demos/widgets/assets/img_lvgl_logo.c</FilePath>
-            </File>
-            <File>
-              <FileName>lv_demo_widgets.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>../Middlewares/Third_Party/lvgl/demos/widgets/lv_demo_widgets.c</FilePath>
             </File>
           </Files>
         </Group>

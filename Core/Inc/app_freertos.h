@@ -55,8 +55,11 @@ extern "C" {
 
 /* USER CODE END EM */
 extern osThreadId_t taskLVGLHandle;
-extern osThreadId_t taskLedHandle;
-extern osThreadId_t taskLogHandle;
+extern osThreadId_t taskMotionHandle;
+extern osThreadId_t taskHealthHandle;
+extern osThreadId_t taskEnvironmentHandle;
+extern osThreadId_t taskClockHandle;
+extern osThreadId_t taskWatchLinkHandle;
 
 /* Exported function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -64,8 +67,11 @@ extern osThreadId_t taskLogHandle;
 /* USER CODE END FunctionPrototypes */
 
 void StartTask_LVGL(void *argument);
-void StartTask_Led(void *argument);
-void StartTask_Log(void *argument);
+void StartTask_Motion(void *argument);
+void StartTask_Health(void *argument);
+void StartTask_Environment(void *argument);
+void StartTask_Clock(void *argument);
+void StartTask_WatchLink(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 

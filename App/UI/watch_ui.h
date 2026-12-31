@@ -3,5 +3,6 @@
 
 /* Called once by taskLVGL after the scheduler starts. */
 void watch_ui_init(void);
+void watch_ui_sync(void);
 
 #endif

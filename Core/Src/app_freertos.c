@@ -23,9 +23,9 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "watch_ui.h"
+#include "watch_link.h"
+#include "watch_services.h"
 #include "lvgl.h"
-#include "usart.h"
-#include <stdio.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -54,17 +54,38 @@ const osThreadAttr_t taskLVGL_attributes = {
   .priority = (osPriority_t) osPriorityNormal,
   .stack_size = 4096 * 4
 };
-/* Definitions for taskLed */
-osThreadId_t taskLedHandle;
-const osThreadAttr_t taskLed_attributes = {
-  .name = "taskLed",
-  .priority = (osPriority_t) osPriorityLow,
-  .stack_size = 256 * 4
+/* Definitions for taskMotion */
+osThreadId_t taskMotionHandle;
+const osThreadAttr_t taskMotion_attributes = {
+  .name = "taskMotion",
+  .priority = (osPriority_t) osPriorityAboveNormal,
+  .stack_size = 768 * 4
 };
-/* Definitions for taskLog */
-osThreadId_t taskLogHandle;
-const osThreadAttr_t taskLog_attributes = {
-  .name = "taskLog",
+/* Definitions for taskHealth */
+osThreadId_t taskHealthHandle;
+const osThreadAttr_t taskHealth_attributes = {
+  .name = "taskHealth",
+  .priority = (osPriority_t) osPriorityAboveNormal,
+  .stack_size = 1536 * 4
+};
+/* Definitions for taskEnvironment */
+osThreadId_t taskEnvironmentHandle;
+const osThreadAttr_t taskEnvironment_attributes = {
+  .name = "taskEnvironment",
+  .priority = (osPriority_t) osPriorityNormal,
+  .stack_size = 768 * 4
+};
+/* Definitions for taskClock */
+osThreadId_t taskClockHandle;
+const osThreadAttr_t taskClock_attributes = {
+  .name = "taskClock",
+  .priority = (osPriority_t) osPriorityNormal,
+  .stack_size = 1024 * 4
+};
+/* Definitions for taskWatchLink */
+osThreadId_t taskWatchLinkHandle;
+const osThreadAttr_t taskWatchLink_attributes = {
+  .name = "taskWatchLink",
   .priority = (osPriority_t) osPriorityLow,
   .stack_size = 512 * 4
 };
@@ -75,11 +96,44 @@ const osThreadAttr_t taskLog_attributes = {
 /* USER CODE END FunctionPrototypes */
 
 /* USER CODE BEGIN 4 */
-void vApplicationStackOverflowHook(xTaskHandle xTask, char *pcTaskName)
+void vApplicationStackOverflowHook(xTaskHandle task, char *name)
 {
-   (void)xTask;
-   (void)pcTaskName;
-   Error_Handler();
+  (void)task; (void)name;
+  Error_Handler();
+}
+
+/* Keil Watch 中查看各任务曾经剩余的最少栈空间和最少空闲堆，单位为字节。
+ * 由低优先级任务每秒采集，保留 USART1 给镜像协议。 */
+volatile struct {
+  uint32_t lvgl, motion, health, environment, clock, link, heap;
+} watch_diagnostics;
+
+static void link_tick(uint32_t now)
+{
+  static uint32_t last_check;
+  link_poll(now);
+  if (now-last_check<1000U) return;
+  last_check=now;
+  watch_diagnostics.lvgl=osThreadGetStackSpace(taskLVGLHandle);
+  watch_diagnostics.motion=osThreadGetStackSpace(taskMotionHandle);
+  watch_diagnostics.health=osThreadGetStackSpace(taskHealthHandle);
+  watch_diagnostics.environment=osThreadGetStackSpace(taskEnvironmentHandle);
+  watch_diagnostics.clock=osThreadGetStackSpace(taskClockHandle);
+  watch_diagnostics.link=osThreadGetStackSpace(taskWatchLinkHandle);
+  watch_diagnostics.heap=xPortGetMinimumEverFreeHeapSize();
+}
+
+/* 阻塞式初始化可能超过一个周期，错过的采样不做连续补读。 */
+static void periodic(void (*tick)(uint32_t), uint32_t period)
+{
+  uint32_t next=osKernelGetTickCount();
+  for (;;) {
+    tick(osKernelGetTickCount());
+    next+=period;
+    uint32_t now=osKernelGetTickCount();
+    if ((int32_t)(next-now)<=0) next=now+1U;
+    osDelayUntil(next);
+  }
 }
 /* USER CODE END 4 */
 
@@ -90,7 +144,8 @@ void vApplicationStackOverflowHook(xTaskHandle xTask, char *pcTaskName)
   */
 void MX_FREERTOS_Init(void) {
   /* USER CODE BEGIN Init */
-
+  watch_data_init();
+  board_services_init();
   /* USER CODE END Init */
 
   /* USER CODE BEGIN RTOS_MUTEX */
@@ -111,16 +166,24 @@ void MX_FREERTOS_Init(void) {
   /* creation of taskLVGL */
   taskLVGLHandle = osThreadNew(StartTask_LVGL, NULL, &taskLVGL_attributes);
 
-  /* creation of taskLed */
-  taskLedHandle = osThreadNew(StartTask_Led, NULL, &taskLed_attributes);
+  /* creation of taskMotion */
+  taskMotionHandle = osThreadNew(StartTask_Motion, NULL, &taskMotion_attributes);
 
-  /* creation of taskLog */
-  taskLogHandle = osThreadNew(StartTask_Log, NULL, &taskLog_attributes);
+  /* creation of taskHealth */
+  taskHealthHandle = osThreadNew(StartTask_Health, NULL, &taskHealth_attributes);
+
+  /* creation of taskEnvironment */
+  taskEnvironmentHandle = osThreadNew(StartTask_Environment, NULL, &taskEnvironment_attributes);
+
+  /* creation of taskClock */
+  taskClockHandle = osThreadNew(StartTask_Clock, NULL, &taskClock_attributes);
+
+  /* creation of taskWatchLink */
+  taskWatchLinkHandle = osThreadNew(StartTask_WatchLink, NULL, &taskWatchLink_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
-  if (!taskLVGLHandle || !taskLedHandle || !taskLogHandle) {
-    Error_Handler();
-  }
+  if (!taskLVGLHandle || !taskMotionHandle || !taskHealthHandle || !taskEnvironmentHandle ||
+      !taskClockHandle || !taskWatchLinkHandle) Error_Handler();
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */
@@ -140,59 +203,87 @@ void StartTask_LVGL(void *argument)
   /* USER CODE BEGIN taskLVGL */
   (void)argument;
   watch_ui_init();
-  for(;;)
-  {
+  for (;;) {
+    watch_ui_sync();
     lv_timer_handler();
     osDelay(5);
   }
   /* USER CODE END taskLVGL */
 }
 
-/* USER CODE BEGIN Header_StartTask_Led */
+/* USER CODE BEGIN Header_StartTask_Motion */
 /**
-* @brief Function implementing the taskLed thread.
+* @brief Function implementing the taskMotion thread.
 * @param argument: Not used
 * @retval None
 */
-/* USER CODE END Header_StartTask_Led */
-void StartTask_Led(void *argument)
+/* USER CODE END Header_StartTask_Motion */
+void StartTask_Motion(void *argument)
 {
-  /* USER CODE BEGIN taskLed */
+  /* USER CODE BEGIN taskMotion */
   (void)argument;
-  uint32_t next = osKernelGetTickCount();
-  for(;;)
-  {
-    HAL_GPIO_TogglePin(led3_GPIO_Port, led3_Pin);
-    next += 500U;
-    osDelayUntil(next);
-  }
-  /* USER CODE END taskLed */
+  periodic(motion_tick,20);
+  /* USER CODE END taskMotion */
 }
 
-/* USER CODE BEGIN Header_StartTask_Log */
+/* USER CODE BEGIN Header_StartTask_Health */
 /**
-* @brief Function implementing the taskLog thread.
+* @brief Function implementing the taskHealth thread.
 * @param argument: Not used
 * @retval None
 */
-/* USER CODE END Header_StartTask_Log */
-void StartTask_Log(void *argument)
+/* USER CODE END Header_StartTask_Health */
+void StartTask_Health(void *argument)
 {
-  /* USER CODE BEGIN taskLog */
+  /* USER CODE BEGIN taskHealth */
   (void)argument;
-  uint32_t next = osKernelGetTickCount();
-  unsigned long count = 0;
-  char line[64];
-  for(;;)
-  {
-    int n = snprintf(line, sizeof(line), "smartWatch taskLog #%lu\r\n", ++count);
-    if (n > 0 && (size_t)n < sizeof(line)) {
-      HAL_UART_Transmit(&huart1, (const uint8_t *)line, (uint16_t)n, 50);
-    }
-    next += 1000U;
-    osDelayUntil(next);
-  }
-  /* USER CODE END taskLog */
+  periodic(health_tick,40);
+  /* USER CODE END taskHealth */
+}
+
+/* USER CODE BEGIN Header_StartTask_Environment */
+/**
+* @brief Function implementing the taskEnvironment thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_StartTask_Environment */
+void StartTask_Environment(void *argument)
+{
+  /* USER CODE BEGIN taskEnvironment */
+  (void)argument;
+  periodic(environment_tick,10);
+  /* USER CODE END taskEnvironment */
+}
+
+/* USER CODE BEGIN Header_StartTask_Clock */
+/**
+* @brief Function implementing the taskClock thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_StartTask_Clock */
+void StartTask_Clock(void *argument)
+{
+  /* USER CODE BEGIN taskClock */
+  (void)argument;
+  periodic(clock_tick,10);
+  /* USER CODE END taskClock */
+}
+
+/* USER CODE BEGIN Header_StartTask_WatchLink */
+/**
+* @brief Function implementing the taskWatchLink thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_StartTask_WatchLink */
+void StartTask_WatchLink(void *argument)
+{
+  /* USER CODE BEGIN taskWatchLink */
+  (void)argument;
+  periodic(link_tick,1);
+  /* USER CODE END taskWatchLink */
 }
 
 /* Private application code --------------------------------------------------*/

@@ -1,6 +1,6 @@
 #include "watch_display.h"
 #include "spi.h"
-#include "i2c.h"
+#include "watch_services.h"
 #include "cmsis_os2.h"
 
 /* ILI9341 9.3: landscape with the ribbon at the top. MV exchanges axes,
@@ -96,8 +96,7 @@ bool watch_touch_read(uint16_t *x, uint16_t *y)
 {
     /* One burst reads TD_STATUS and the first point from the same report. */
     uint8_t data[5];
-    if (HAL_I2C_Mem_Read(&hi2c1, 0x38U << 1, 0x02, I2C_MEMADD_SIZE_8BIT,
-                         data, sizeof(data), 10) != HAL_OK) return false;
+    if (!board_touch_report(data)) return false;
     uint8_t points = data[0] & 0x0F;
     uint8_t event = data[1] >> 6;
     if (points == 0 || points > 2 || (event != 0 && event != 2)) return false;

@@ -17,3 +17,14 @@ MDK-ARM/DebugConfig/
 *.build_log.htm
 *.log
 __pycache__/
+
+# 本地热点配置及包含凭据的固件、构建文件
+App/Services/wifi_local.h
+Build/
+*.hex
+*.bin
+*.axf
+*.elf
+*.map
+*.o
+*.lst
