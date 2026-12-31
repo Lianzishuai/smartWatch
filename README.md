@@ -1,15 +1,17 @@
 # smartWatch · STM32U575 智能手表
 
-[上位机 WatchLink 1.3.1](上位机/README.md) · [Keil 工程](MDK-ARM/smartWatch.uvprojx) · [CubeMX 配置](smartWatch.ioc) · [工程导航与流程图](docs/工程导航.md) · [测试报告与验收清单](docs/测试报告.md)
+[上位机 WatchLink 1.3.2](上位机/README.md) · [Keil 工程](MDK-ARM/smartWatch.uvprojx) · [CubeMX 配置](smartWatch.ioc) · [工程导航与流程图](docs/工程导航.md) · [测试报告与验收清单](docs/测试报告.md)
 
 面向 FS-STM32U5 V2.0 核心板、FS-STM32db V3.2 底板、扩展板和 FS_2.8_SPI V5.5 电容屏。STM32U575RIT6 主频 160 MHz，FreeRTOS 10.6.2 调度七个应用任务，LVGL 8.3.11 绘制 320 × 240 横屏界面。主工程已包含传感器驱动和界面，编译固件不依赖独立测试目录。
 
-**手表最新标签为 v1.2.0，主分支包含后续更新，配套 WatchLink 1.3.1。** 请从主分支编译固件。上位机优先选择 EXE 同目录的 `smartWatch.hex`，若文件不在该目录，请手动选择仓库根目录下新编译的 HEX。请勿公开含热点凭据的固件。
+**手表最新标签为 v1.2.0，主分支包含后续更新，配套 WatchLink 1.3.2。** 请从主分支编译固件。上位机优先选择 EXE 同目录的 `smartWatch.hex`，若文件不在该目录，请手动选择仓库根目录下新编译的 HEX。请勿公开含热点凭据的固件。
 
 ## 最新更新 · 2026-12-31
 
 | 提交 | 北京时间 | 变化 |
 | --- | --- | --- |
+| [12e268e](https://github.com/Lianzishuai/smartWatch/commit/12e268e) | 2026-12-31 17:56:00 | WatchLink 1.3.2 显示内存分级预警和最近故障 |
+| [b2e99eb](https://github.com/Lianzishuai/smartWatch/commit/b2e99eb) | 2026-12-31 17:55:59 | 增加七任务进展检查、IWDG、二级栈溢出检测和分配失败记录 |
 | [d60cb5d](https://github.com/Lianzishuai/smartWatch/commit/d60cb5d) | 2026-12-31 17:38:28 | 统一表盘和时间页的 Wi-Fi 图标颜色，验证断开与重连 |
 | [487bd1d](https://github.com/Lianzishuai/smartWatch/commit/487bd1d) | 2026-12-31 17:32:45 | 增加 PC4 心跳灯，任务管理器显示 7 个应用任务和 2 个系统任务 |
 | [0e3d04c](https://github.com/Lianzishuai/smartWatch/commit/0e3d04c) | 2026-12-31 17:29:21 | WatchLink 1.3.1 同时显示当前栈占用和历史峰值 |
@@ -17,10 +19,27 @@
 - **Wi-Fi 图标**　主表盘和时间设置页均用绿色表示已连接、灰色表示未连接。图标变绿后若仍显示“待校时”，请进入时间设置页查看取时状态。网络连接和 RTC 写入是两个独立步骤。此项修复只需更新手表固件。
 
 - **系统心跳灯**　扩展板 LD1 亮 1 秒、灭 1 秒。低优先级任务 `taskHeartbeat` 使用 1024 B 栈，每次写 PC4 后调用 `osDelay(osKernelGetTickFreq())` 阻塞等待。无需额外定时器或中断。
-- **怎么看灯**　启动后应以约 2 秒为周期闪烁。若一直亮或灭，先检查扩展板供电和排线，再检查系统节拍、调度器及高优先级任务。心跳只说明该任务有运行机会，不能排除单个任务阻塞，也不负责自动复位。
+- **怎么看灯**　启动后应以约 2 秒为周期闪烁。若一直亮或灭，先检查扩展板供电和排线，再检查系统节拍、调度器及高优先级任务。闪灯说明心跳任务仍在运行。其他任务停止报到时，灯可能继续闪到看门狗复位。
 - **当前栈与历史峰值**　配套固件和上位机都要更新。系统资源页约每 1.5 秒采样一次，支持按当前栈排序。旧固件或无效采样显示横线。当前任务取 PSP，其他任务取切出时保存的 SP，包含已保存的上下文。反复在同一位置阻塞时读数可保持不变。
 
 [查看 v1.2.0 以来的代码变化](https://github.com/Lianzishuai/smartWatch/compare/v1.2.0...main) · [查看模拟测试与实板验收清单](docs/测试报告.md)
+
+## 故障保护与内存预警
+
+使用主分支的手表固件和 WatchLink 1.3.2，取消「仅监控」，连接后打开「系统资源」。任务表下方第一行显示当前预警，第二行显示看门狗状态和最近一次故障。旧固件没有保护记录时显示「未上报」。断开电脑后，板端保护仍独立工作。
+
+| 监控项 | 黄色预警 | 红色预警 |
+| --- | --- | --- |
+| FreeRTOS 堆、LVGL 独立池各自的剩余比例 | ≤20% | ≤10% |
+| 单个任务的当前栈或历史峰值占比 | ≥80% | ≥90% |
+| 单个任务的历史最小栈余量 | ≤128 B | ≤64 B |
+
+任一条件触发即提示，严重级别优先。历史余量在任务重建或重启前通常不会回升。预警仅用于诊断，不会主动复位设备。模拟截图中的预警由测试数据产生。
+
+- **看门狗**　[watch_guard.c](App/BSP/watch_guard.c) 在 RTC 初始化后、内核启动前通过 ST LL 启动 IWDG。LSI 标称 32 kHz，预分频 64，重装载值 3999。从上次喂狗到复位约 8 秒，实际受 LSI 偏差影响。调试器暂停内核时冻结看门狗。无需外部引脚、额外中断和选项字节修改。CubeMX 中无需再生成一套 IWDG 初始化。
+- **喂狗条件**　[心跳任务](Core/Src/app_freertos.c) 每秒检查界面、运动、健康、环境、时钟、串口任务。自上次喂狗以来，六个任务各完成至少一轮才统一清标记并喂狗。任何一个持续卡住或心跳任务无法运行都会超时。网络重试和离线轮询能正常返回就算有进展。该检查不覆盖启动 IWDG 前的故障、独立的系统任务或仍能返回的错误计算。
+- **错误处理**　[FreeRTOSConfig.h](Core/Inc/FreeRTOSConfig.h) 开启二级栈边界填充值检查与 malloc 失败钩子。检测到栈溢出、FreeRTOS 分配失败、LVGL 或 FreeRTOS 断言、HardFault 时，保护程序关闭马达、尝试保存故障、停喂等待复位。栈破坏严重时可能来不及记录。持续性配置错误可能造成反复重启。
+- **复位后排查**　重新连接 WatchLink，查看最近故障及可用的任务名。DR3–DR8 保存一条历史记录和复位前检查信息，DR0–DR2 保留原用途。记录随新故障更新，备份域失电或重置会清除。超时显示的是最近一次检查中尚未报到的任务，并不能直接证明根因。系统完全停转时可能只有超时原因。
 
 ## 版本历史
 
@@ -36,7 +55,7 @@
 
 ## 主分支功能概览
 
-- **上位机与任务监控**　[WatchLink 1.3.1](上位机/README.md) 支持屏幕镜像、鼠标反控、亮度调节、串口烧录和系统资源监控。查看七个应用任务、Idle 和定时器服务的 CPU 占比、状态、优先级与栈余量。
+- **上位机与任务监控**　[WatchLink 1.3.2](上位机/README.md) 支持屏幕镜像、鼠标反控、亮度调节、串口烧录和系统资源监控。查看七个应用任务、Idle 和定时器服务的 CPU 占比、状态、优先级与栈余量。
 - **[心率与血氧](docs/signals.png)**　MAX30102 以 400 Hz 采样，硬件每四次平均后输出 100 组/秒。首次采样显示「采集中」，短时干扰显示「重新确认」并最多保留旧读数 2 秒。移开手指立即清空。
 - **[联网校时](docs/sync.png)**　ESP8266 内置校时失败时，STM32 可通过 UDP 获取网络时间。首次校准前显示灰色示意指针，时间页区分网络取时和 RTC 写入错误。
 - **[运行日志](docs/logs.png)**　最近 64 条记录保存在 RAM 中，每屏显示 4 条。支持触屏上下滑动和鼠标拖动滚动条。
@@ -56,7 +75,7 @@
 3. 烧录前确认芯片使用默认 Flash 映射、TrustZone 关闭、应用起始地址 `0x08000000`，先备份原固件中需要保留的数据。选择下面任一下载途径。
 4. 复位后默认手动亮度 65%。首次启动未获得有效日期时显示「待校时」。热点连接后再等网络时间通过校验。点表盘右上角打开运行日志，上滑查看较早记录。
 
-## WatchLink 1.3.1 上位机
+## WatchLink 1.3.2 上位机
 
 [桌面源码](上位机/Desktop) · [通信和监控原理](上位机/WatchLink-1.3/原理.md) · [通用监控移植指南](上位机/WatchLink-1.3/Monitor/PORTING.md)
 
@@ -72,7 +91,7 @@ try {
 }
 ```
 
-![WatchLink 1.3.1 系统资源页，示例数据由模拟器生成](上位机/WatchLink-1.3/Tasks.png)
+![WatchLink 1.3.2 系统资源页，示例数据由模拟器生成](上位机/WatchLink-1.3/Tasks.png)
 
 ### 系统资源
 
@@ -154,7 +173,7 @@ python -X utf8 tools/preview.py
 
 首条命令执行 Keil 全量编译。后两条用于电脑测试和截图，依赖 Python、Pillow、MinGW GCC、.NET SDK、.NET Framework 4.7.2 引用程序集及现有 WatchLink 桌面源码。默认使用仓库内的上位机源码，移到其他目录时给 `test.ps1` 传入 `-WatchLink` 参数。只核对 HEX 和中断映射可运行 `python -X utf8 tools/verify_firmware.py`。
 
-**重新生成工程时**，关闭 Keil，打开现有 [smartWatch.ioc](smartWatch.ioc)，保留用户代码并 Generate Code。CubeMX 维护时钟、GPIO、SPI、I²C、USART1、UART5、RTC 和 HAL 时基。本机 X-CUBE-FREERTOS 1.3.1 生成曾出现 `Invalid RefComponent list`，当前使用工程内的 FreeRTOS 源码及 [app_freertos.c](Core/Src/app_freertos.c) 管理任务。不要同时生成第二套 RTOS。PB10 的 PWM 和串口 DMA 在 [link_board.c](App/BSP/link_board.c) 中初始化。
+**重新生成工程时**，关闭 Keil，打开现有 [smartWatch.ioc](smartWatch.ioc)，保留用户代码并 Generate Code。CubeMX 维护时钟、GPIO、SPI、I²C、USART1、UART5、RTC 和 HAL 时基。本机 X-CUBE-FREERTOS 1.3.1 生成曾出现 `Invalid RefComponent list`，当前使用工程内的 FreeRTOS 源码及 [app_freertos.c](Core/Src/app_freertos.c) 管理任务。不要同时生成第二套 RTOS。IWDG 在 RTC 初始化后的用户代码中启动。PB10 的 PWM 和串口 DMA 在 [link_board.c](App/BSP/link_board.c) 中初始化。
 
 ```powershell
 python -X utf8 tools/update_keil.py

@@ -1,4 +1,4 @@
-# WatchLink 1.3 · 通用 FreeRTOS 任务管理器
+# WatchLink 1.3.2 · 通用 FreeRTOS 任务管理器
 
 [从源码构建](../README.md) · [智能手表主工程](../../README.md) · [任务预览](Tasks.png) · [移植说明](Monitor/PORTING.md)
 
