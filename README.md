@@ -4,7 +4,30 @@
 
 面向 FS-STM32U5 V2.0 核心板、FS-STM32db V3.2 底板、扩展板和 FS_2.8_SPI V5.5 电容屏。STM32U575RIT6 主频 160 MHz，FreeRTOS 10.6.2 调度六个任务，LVGL 8.3.11 绘制 320 × 240 横屏界面。主工程已包含传感器驱动和界面，编译固件不依赖独立测试目录。
 
-**本机烧录文件为工程根目录的 `smartWatch.hex`。** 用现有 WatchLink 时需手动选中它。程序默认的 `WatchLink_U575.hex` 和以前的 `UI_Test.hex` 都是旧固件。当前本地 HEX 已带入热点配置，请勿上传或公开分发。
+**当前版本为 smartWatch v1.2.0，配套 Windows 上位机 WatchLink 1.3。** 两者独立编号。仓库提供源码，编译手表后使用根目录的 `smartWatch.hex`，上位机烧录时需手动选择这个文件。请勿公开含热点凭据的固件。
+
+## 版本历史
+
+[查看全部提交及时间](https://github.com/Lianzishuai/smartWatch/commits/main/) · [浏览版本标签](https://github.com/Lianzishuai/smartWatch/tags) · [对比 v1.1.0 与 v1.2.0](https://github.com/Lianzishuai/smartWatch/compare/v1.1.0...v1.2.0)
+
+| 手表版本 | 原提交时间（北京时间） | 主要变化 |
+| --- | --- | --- |
+| [v1.2.0](https://github.com/Lianzishuai/smartWatch/tree/v1.2.0) | 2026-12-31 16:49 | 纳入 WatchLink 1.3 桌面源码，接入任务监控，改进血氧、校时和运行日志 |
+| [v1.1.0](https://github.com/Lianzishuai/smartWatch/tree/v1.1.0) | 2026-12-31 16:05 | 六页界面接入真实传感器、RTC 和 Wi-Fi，支持串口镜像与反控 |
+| [v1.0.0](https://github.com/Lianzishuai/smartWatch/tree/v1.0.0) | 2026-12-25 11:52 | STM32U575 基础工程，移植 FreeRTOS 与 LVGL 8.3 |
+
+旧标签 `v0.1.0` 和 `v1.0.0` 指向同一份首版代码。后续每完成一个独立功能单独提交一次，提交说明写明功能变化。版本标签用于标记阶段性版本。
+
+## v1.2.0 更新
+
+- **上位机与任务监控**　[WatchLink 1.3](上位机/README.md) 支持屏幕镜像、鼠标反控、亮度调节、串口烧录和系统资源监控。查看六个应用任务、Idle 和定时器服务的 CPU 占比、状态、优先级与栈余量。
+- **[心率与血氧](docs/signals.png)**　MAX30102 以 400 Hz 采样，硬件每四次平均后输出 100 组/秒。首次采样显示「采集中」，短时干扰显示「重新确认」并最多保留旧读数 2 秒。移开手指立即清空。
+- **[联网校时](docs/sync.png)**　ESP8266 内置校时失败时，STM32 可通过 UDP 获取网络时间。首次校准前显示灰色示意指针，时间页区分网络取时和 RTC 写入错误。
+- **[运行日志](docs/logs.png)**　最近 64 条记录保存在 RAM 中，每屏显示 4 条。支持触屏上下滑动和鼠标拖动滚动条。
+
+[集成测试报告](docs/测试报告.md)记录了 88 个电脑模拟检查点。实板验收项目单独列出。
+
+## 界面预览
 
 ![电脑端用模拟传感器驱动实际 LVGL 和 WatchLink 得到的六页预览](docs/preview.png)
 
@@ -15,12 +38,31 @@
 1. 断电后接好核心板、底板、扩展板和屏幕。核心板 J1 接屏板 J3，灰色排线朝上。底板 S2、S3、S4 均接 2–1，S2、S3 选择 MCU 一侧，S4 让 ESP-12F 的 GPIO0 保持上拉。开通有互联网的 2.4 GHz 手机热点。
 2. 需要整板掉电后保持时间和当日步数时，装好 CR1220，将底板 S1 接 2–1 选择 BT1。无电池测试用 2–3 选择板载 3.3 V。只有主电源供电时，断电后不能保证保留备份域。
 3. 烧录前确认芯片使用默认 Flash 映射、TrustZone 关闭、应用起始地址 `0x08000000`，先备份原固件中需要保留的数据。选择下面任一下载途径。
-4. 复位后默认手动亮度 65%。首次启动未获得有效日期时显示「待校时」。热点连接后再等网络时间通过校验。点表盘右上角查看最近四条运行日志。
+4. 复位后默认手动亮度 65%。首次启动未获得有效日期时显示「待校时」。热点连接后再等网络时间通过校验。点表盘右上角打开运行日志，上滑查看较早记录。
 
-### WatchLink 1.3 系统资源
+## WatchLink 1.3 上位机
+
+[桌面源码](上位机/Desktop) · [通信和监控原理](上位机/WatchLink-1.3/原理.md) · [通用监控移植指南](上位机/WatchLink-1.3/Monitor/PORTING.md)
+
+Windows 安装 .NET SDK 和 .NET Framework 4.7.2 开发人员包后，从仓库根目录执行以下 PowerShell 命令。
+
+```powershell
+Push-Location .\上位机
+try {
+    .\build-desktop.ps1
+    .\WatchLink-1.3\WatchLink.exe
+} finally {
+    Pop-Location
+}
+```
+
+![WatchLink 1.3 系统资源页，示例数据由模拟器生成](上位机/WatchLink-1.3/Tasks.png)
+
+### 系统资源
 
 烧录主工程新版 HEX 后，使用手表模式，USART1 921600、8N1。取消勾选「仅监控」，连接后点「系统资源」。第一帧给出任务和内存，第二帧起显示 CPU 占用，通常需等 2～4 秒。仅监控模式不会发送请求，此固件按需上报。
 
+- 内存池按 32 位字显示，1 字等于 4 字节。FreeRTOS 堆为 16,384 字，LVGL 池配置为 24,576 字。下方任务栈表以字节为单位。
 - 任务列表含六个应用任务、Idle 和定时器服务。每行展示分配栈和历史最低余量，栈峰值由两者相减估算。动态任务栈已计入 FreeRTOS 堆。
 - TIM5 作为 1 MHz 自由计数器，无需额外引脚或定时器中断。CPU 总占用按非空闲时间计算，中断时间归到被打断的任务。LVGL 任务读取独立内存池，WatchLink 任务组装并发送综合帧。
 - 新增任务时在 [register_stacks](App/BSP/link_board.c) 登记栈容量和分配方式。监控最多支持 24 个任务。
