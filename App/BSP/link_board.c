@@ -3,6 +3,143 @@
 #include "usart.h"
 
 #include "wifi_uart.h"
+#include "timers.h"
+#define WLMON_HEAP4
+static volatile bool task_clock;
+#define WLMON_US() (task_clock ? TIM5->CNT : 0u)
+#define WLMON_IMPLEMENTATION
+#include "watch_monitor.h"
+
+/* Generated CMSIS attributes express stack size in bytes, FreeRTOS in words. */
+extern const osThreadAttr_t taskLVGL_attributes, taskWatchLink_attributes,
+    taskHealth_attributes, taskMotion_attributes, taskEnvironment_attributes, taskClock_attributes;
+
+/* 所有任务在调度器启动前创建。第一次收到 1.3 请求时，系统任务也已可查询。
+ * CMSIS 的 stack_size 已经是字节，FreeRTOS 的两个系统栈按字数换算。 */
+static void register_stacks(void)
+{
+    wlmon_stack(taskLVGLHandle,taskLVGL_attributes.stack_size,1);
+    wlmon_stack(taskWatchLinkHandle,taskWatchLink_attributes.stack_size,1);
+    wlmon_stack(taskMotionHandle,taskMotion_attributes.stack_size,1);
+    wlmon_stack(taskHealthHandle,taskHealth_attributes.stack_size,1);
+    wlmon_stack(taskEnvironmentHandle,taskEnvironment_attributes.stack_size,1);
+    wlmon_stack(taskClockHandle,taskClock_attributes.stack_size,1);
+    WLMON_RECORD(xTaskGetIdleTaskHandle(),configMINIMAL_STACK_SIZE,2);
+    WLMON_RECORD(xTimerGetTimerDaemonTaskHandle(),configTIMER_TASK_STACK_DEPTH,2);
+}
+
+
+void board_memory(LinkMemory *s)
+{
+    s->heap_size = configTOTAL_HEAP_SIZE;
+    s->heap_free = xPortGetFreeHeapSize();
+    s->heap_low = xPortGetMinimumEverFreeHeapSize();
+    s->valid |= 1u;
+    const TaskHandle_t handles[] = {
+        (TaskHandle_t)taskLVGLHandle, (TaskHandle_t)taskWatchLinkHandle,
+        xTaskGetIdleTaskHandle(), xTimerGetTimerDaemonTaskHandle()
+    };
+    const uint32_t sizes[] = {
+        taskLVGL_attributes.stack_size, taskWatchLink_attributes.stack_size,
+        configMINIMAL_STACK_SIZE * sizeof(StackType_t),
+        configTIMER_TASK_STACK_DEPTH * sizeof(StackType_t)
+    };
+    for (unsigned i = 0; i < 4; ++i) {
+        if (!handles[i]) continue; /* NULL would measure the calling task. */
+        uint32_t low = uxTaskGetStackHighWaterMark(handles[i]) * sizeof(StackType_t);
+        if (!sizes[i] || low > sizes[i]) continue;
+        s->stack[i].size = sizes[i];
+        s->stack[i].low = low;
+        s->valid |= (uint8_t)(4u << i);
+    }
+}
+
+/* Only the scheduler hook and the sampling critical section touch meter.
+ * TIM5 is a dedicated free-running counter. No IRQ, pins, or task required.
+ * APB1 prescaler is 1 in smartWatch. TIM2 PWM and TIM7 HAL tick are unchanged. */
+static CpuMeter meter;
+static volatile bool measuring;
+
+void watch_cpu_switch(const void *task)
+{
+    if (measuring) cpu_enter(&meter, task, TIM5->CNT);
+    else wlmon_switch(task);
+}
+
+void board_cpu_stop(void)
+{
+    if (!measuring) return;
+    taskENTER_CRITICAL();
+    measuring = false;
+    TIM5->CR1 = 0;
+    __HAL_RCC_TIM5_CLK_DISABLE();
+    taskEXIT_CRITICAL();
+}
+
+static void clock_start(uint32_t hz)
+{
+    __HAL_RCC_TIM5_CLK_ENABLE();
+    TIM5->CR1 = 0;
+    TIM5->DIER = 0;
+    TIM5->PSC = hz / 1000000u - 1u;
+    TIM5->ARR = UINT32_MAX;
+    TIM5->EGR = TIM_EGR_UG;
+    TIM5->SR = 0;
+    TIM5->CR1 = TIM_CR1_CEN;
+}
+
+void board_tasks_stop(void)
+{
+    wlmon_stop();
+    if (task_clock) {
+        TIM5->CR1 = 0;
+        __HAL_RCC_TIM5_CLK_DISABLE();
+        task_clock=false;
+    }
+}
+
+uint16_t board_task_frame(uint8_t *dst, uint16_t capacity, const uint32_t *pool)
+{
+    if (!task_clock) {
+        register_stacks();
+        uint32_t hz=HAL_RCC_GetPCLK1Freq();
+        if (hz>=1000000u && !(hz%1000000u) && hz==SystemCoreClock) {
+            clock_start(hz);
+            task_clock=true;
+        }
+    }
+    return wlmon_frame(dst,capacity,pool);
+}
+
+void board_cpu_sample(CpuWindow *out, uint32_t tick)
+{
+    if (!measuring) {
+        *out = (CpuWindow){0}; /* baseline only */
+        uint32_t hz = HAL_RCC_GetPCLK1Freq();
+        if (hz < 1000000u || hz % 1000000u || hz != SystemCoreClock ||
+            configTICK_RATE_HZ != 1000u) {
+            out->state = CPU_INVALID;
+            return;
+        }
+        meter.id[CPU_LVGL] = taskLVGLHandle;
+        meter.id[CPU_LINK] = taskWatchLinkHandle;
+        meter.id[CPU_IDLE] = xTaskGetIdleTaskHandle();
+        meter.id[CPU_TIMER] = xTimerGetTimerDaemonTaskHandle();
+        for (unsigned i=0; i<CPU_COUNT; ++i) {
+            if (!meter.id[i]) { out->state = CPU_INVALID; return; }
+        }
+        clock_start(hz);
+        taskENTER_CRITICAL();
+        cpu_begin(&meter, xTaskGetCurrentTaskHandle(), TIM5->CNT, tick);
+        measuring = true;
+        taskEXIT_CRITICAL();
+    } else {
+        taskENTER_CRITICAL();
+        cpu_finish(&meter, TIM5->CNT, tick, out);
+        taskEXIT_CRITICAL();
+    }
+}
+
 static DMA_HandleTypeDef dma;
 static uint8_t byte_in, ring[256];
 static volatile uint8_t wr, rd;

@@ -53,8 +53,13 @@ static bool send_at(const char *cmd)
     /* AT 字符串有静态生命周期，不回显命令，USART1 专供 WatchLink。 */
     return HAL_UART_Transmit_IT(&huart5,(const uint8_t *)cmd,(uint16_t)strlen(cmd))==HAL_OK;
 }
+/* NTP 报文包含零字节，不能使用 strlen。发送缓冲由时钟任务持有。 */
+static bool send_packet(const uint8_t *packet,uint16_t length)
+{
+    return HAL_UART_Transmit_IT(&huart5,packet,length)==HAL_OK;
+}
 net_io_t board_network(void)
 {
     listen();
-    return (net_io_t){send_at,clock_store_save,sizeof(WIFI_SSID)>1 ? join : NULL};
+    return (net_io_t){send_at,clock_store_save,sizeof(WIFI_SSID)>1 ? join : NULL,send_packet};
 }

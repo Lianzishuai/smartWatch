@@ -206,6 +206,7 @@ void StartTask_LVGL(void *argument)
   for (;;) {
     watch_ui_sync();
     lv_timer_handler();
+    link_sample_memory();  /* 仅 LVGL 任务读取图形内存池 */
     osDelay(5);
   }
   /* USER CODE END taskLVGL */

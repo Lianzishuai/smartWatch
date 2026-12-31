@@ -1,0 +1,19 @@
+# CubeMX transient files
+MXTmpFiles/
+*.ioc.bak
+*.mxproject.bak
+
+# uVision output, debugger and per-user state
+MDK-ARM/smartWatch/
+MDK-ARM/Objects/
+MDK-ARM/Listings/
+MDK-ARM/DebugConfig/
+*.uvguix.*
+*.uvoptx
+*.uvprojx.bak
+*.uvoptx.bak
+*.scvd
+*.dbgconf
+*.build_log.htm
+*.log
+__pycache__/

@@ -4,7 +4,9 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 for sheet, names in [('preview','home sport active oxygen env time'),
                      ('controls','logUpdate paused summary measuring weak syncing'),
-                     ('signals','removed acquiring measured homeFingerOff home offline'),
+                     ('signals','removed acquiring measured held heldHome expired'),
+                     ('logs','logUpdate logOlder logAnchored logBottom logWrapped logReopen'),
+                     ('sync','noCalendar awaitingTime badNtp syncing udpSync udpHome'),
                      ('faults','removed offline disconnected noCalendar awaitingTime firstSync')]:
     board=Image.new('RGB',(968,484),(48,50,62))
     for i,name in enumerate(names.split()):

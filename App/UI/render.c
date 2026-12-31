@@ -129,7 +129,9 @@ static const char *pulse_signal(const HealthData *h)
 {
     if (h->state==NO_SENSOR) return "血氧离线";
     if (h->state==NO_FINGER) return "未按上";
-    return h->pulse ? "正常" : "不稳定";
+    if (h->state==COLLECTING || h->state==CHECKING) return "采集中";
+    if (h->state==RECHECK) return "重新确认";
+    return h->state==SIGNAL_OK ? "正常" : "不稳定";
 }
 
 static void home(const Watch *w)
@@ -140,8 +142,14 @@ static void home(const Watch *w)
         text(164,94,&ui24,WHITE,"3");
         text(105,150,&ui24,WHITE,"6");
         text(48,94,&ui24,WHITE,"9");
-        if (!w->data.clock.valid) text(105,94,&ui18,WHITE,"待校时");
-        else {
+        if (!w->data.clock.valid) {
+            /* 灰色静态示意，避免把未经校准的时间当作当前时间。 */
+            spoke(300,0,44,8,GRAY,true);
+            spoke(60,0,58,5,GRAY,true);
+            spoke(0,0,32,2,GRAY,true);
+            rect(100,89,11,11,6,GRAY,0);
+            text(105,119,&ui18,GOLD,"待校时");
+        } else {
         unsigned sec=w->data.clock.seconds;
         spoke(sec/120%360,8,51,9,WHITE,true);
         spoke(sec/10%360,8,65,5,WHITE,true);
@@ -149,6 +157,8 @@ static void home(const Watch *w)
         rect(99,88,13,13,7,0xff1010,0);
         }
     }
+    if (w->data.health.state==RECHECK)
+        text(228,21,&ui18,GOLD,"重新确认");
     icon(&ic_wifi,276,11,w->data.clock.connected ? WHITE : GRAY);
     rect(196,44,112,62,10,PANEL,1);
     icon(&ic_temp,209,47,GOLD);
@@ -225,8 +235,8 @@ static void oxygen(const Watch *w)
 {
     header(OXYGEN,"血氧");
     const HealthData *h=&w->data.health;
-    text(186,20,&ui18,WHITE,"心率信号");
-    text(268,20,&ui18,h->pulse ? GREEN : (h->state==NO_FINGER ? GRAY : GOLD),pulse_signal(h));
+    text(177,20,&ui18,WHITE,"测量信号");
+    text(268,20,&ui18,h->state==SIGNAL_OK ? GREEN : (h->state==NO_FINGER ? GRAY : GOLD),pulse_signal(h));
     lv_point_t center={81,128};
     lv_draw_arc_dsc_t d;
     lv_draw_arc_dsc_init(&d);
@@ -284,11 +294,15 @@ static void clock_page(const Watch *w)
     icon(&ic_wifi,78,95,c->connected ? GREEN : GRAY);
     text(184,105,&ui18,WHITE,c->connected ? "无线已连接" : c->syncing ? "无线连接中" : "无线未连接");
     icon(&ic_rtc,79,126,c->valid ? GREEN : GRAY);
-    text(186,140,&ui18,WHITE,c->syncing ? "RTC 同步中" :
-        !c->valid ? "RTC 待校时" : c->failed ? "RTC 走时中" : "RTC 已同步");
+    const char *status=c->syncing ? (c->udp && c->connected ? "兼容校时中" : "RTC 同步中") :
+        c->rtc_error ? "RTC 写入失败" :
+        c->failed && c->connected ? "网络取时失败" :
+        !c->valid ? "RTC 待校时" : c->failed ? "RTC 走时中" : "RTC 已同步";
+    text(186,140,&ui18,c->failed ? GOLD : WHITE,status);
     rect(15,167,290,59,15,GREEN,0);
     icon(&ic_sync,67,177,BLACK);
-    if (c->syncing) text(192,195,&ui18,BLACK,"正在校时...");
+    if (w->sync_ack) text(192,195,&ui18,BLACK,"已请求校时");
+    else if (c->syncing) text(192,195,&ui18,BLACK,"正在校时...");
     else text(192,195,&ui30,BLACK,"立即校时");
 }
 
@@ -309,8 +323,18 @@ void draw_watch(lv_draw_ctx_t *ctx, const Watch *w)
         text(76,49,&ui18,GREEN,"运行日志");
         text(268,49,&ui18,WHITE,"关闭");
         rect(26,70,268,1,0,EDGE,0);
-        for (int i=0;i<4;i++) {
-            if (*w->log[i]) text(31+width(&ui18,w->log[i])/2,90+i*31,&ui18,WHITE,w->log[i]);
+        char range[20];
+        int end=w->log_offset+LOG_ROWS;
+        if (end>w->log_count) end=w->log_count;
+        lv_snprintf(range,sizeof range,"%d-%d / %d",w->log_offset+1,end,w->log_count);
+        text(177,49,&ui18,0xb9bac2,range);
+        for (int i=0;i<end-w->log_offset;i++) {
+            const char *row=w->log[(w->log_head+w->log_offset+i)%LOG_CAPACITY];
+            text(31+width(&ui18,row)/2,90+i*LOG_ROW_HEIGHT,&ui18,WHITE,row);
+        }
+        if (log_limit(w)) {
+            rect(285,LOG_TOP,6,LOG_TRACK,3,EDGE,0);
+            rect(284,log_thumb_y(w),8,log_thumb(w),4,GREEN,0);
         }
     }
     dc=NULL;

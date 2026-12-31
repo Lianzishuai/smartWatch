@@ -61,7 +61,7 @@ void advance(int ms){
     for(int i=0;i<ms;i++){
         ticks++;
         mock_tick(ticks);
-        if(ticks%5==0){watch_ui_sync(); lv_timer_handler();}
+        if(ticks%5==0){watch_ui_sync(); lv_timer_handler(); link_sample_memory();}
         link_poll(ticks);
     }
 }
@@ -111,6 +111,9 @@ int main(void)
             if (mode==12) {mock_rtc_invalidate();mock_disconnect();}
             if (mode==13) no_light=true;
             if (mode==14) no_light=false;
+            if (mode==15) disturb=true;
+            if (mode==16) disturb=false;
+            if (mode==17 || mode==18) udp_test=mode;
         } else if (code==4) {
             lv_refr_now(NULL);
             draining=1;
@@ -122,12 +125,12 @@ int main(void)
             snprintf(path,sizeof path,"frame%02d.lcd",id);
             FILE *out=fopen(path,"wb");assert(out);
             fwrite(lcd,1,sizeof lcd,out); fclose(out);
-            fprintf(states,"%ld %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",ftell(trace),
+            fprintf(states,"%ld %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",ftell(trace),
                 w->page,w->data.motion.run,bright,w->automatic,w->vibrate,w->log_open,w->data.health.state==COLLECTING,
                 w->data.clock.syncing,(int)w->data.motion.elapsed,(int)w->data.motion.today,w->data.health.oxygen,w->data.motion.motor,
                 (int)w->data.motion.session,w->data.health.pulse,w->data.motion.online,
                 w->data.env.climate_ok,w->data.env.light_ok,w->data.clock.connected,
-                w->data.clock.valid,motors,w->data.health.state);
+                w->data.clock.valid,motors,w->data.health.state,w->log_offset,w->log_count);
             fflush(states);
             static uint8_t prev[sizeof lcd];
             memcpy(prev,lcd,sizeof lcd);

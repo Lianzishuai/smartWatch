@@ -162,6 +162,15 @@ header file. */
 #define SysTick_Handler xPortSysTickHandler
 
 /* USER CODE BEGIN Defines */
+#define INCLUDE_xTaskGetIdleTaskHandle 1
+#ifndef __ASSEMBLER__
+#ifdef __cplusplus
+extern "C"
+#endif
+void watch_cpu_switch(const void *task);
+#define traceTASK_SWITCHED_IN() watch_cpu_switch((const void *)pxCurrentTCB)
+#include "watch_monitor.h"
+#endif
 /* Section where parameter definitions can be added (for instance, to override default ones in FreeRTOS.h) */
 /* USER CODE END Defines */
 

@@ -1554,6 +1554,11 @@
           <GroupName>Watch/WatchLink</GroupName>
           <Files>
             <File>
+              <FileName>cpu_meter.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/WatchLink/cpu_meter.h</FilePath>
+            </File>
+            <File>
               <FileName>watch_link.c</FileName>
               <FileType>1</FileType>
               <FilePath>../App/WatchLink/watch_link.c</FilePath>
@@ -1562,6 +1567,11 @@
               <FileName>watch_link.h</FileName>
               <FileType>5</FileType>
               <FilePath>../App/WatchLink/watch_link.h</FilePath>
+            </File>
+            <File>
+              <FileName>watch_monitor.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>../App/WatchLink/watch_monitor.h</FilePath>
             </File>
           </Files>
         </Group>

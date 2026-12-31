@@ -1,6 +1,7 @@
 #include "watch_link.h"
 #include "watch_display.h"
 #include <string.h>
+#include "lvgl.h"
 
 /* 10 × 15 个小块。刷屏只复制有变化的像素，串口慢时同一区域自动合并。 */
 enum { W = 32, H = 16, COLS = WATCH_WIDTH / W, COUNT = COLS * (WATCH_HEIGHT / H),
@@ -130,10 +131,87 @@ static bool send_packet(uint8_t type, int size)
     return board_send(tx, size + 7);
 }
 
+/* Requests are opt-in: a v1 desktop never gets an unknown packet.
+ * The LVGL owner samples outside critical sections. Only a short snapshot copy
+ * crosses task boundaries. No heap allocation, second UART writer or DMA wait. */
+static volatile bool mem_request, mem_pending, task_mode;
+static uint32_t task_at;
+static uint16_t task_length;
+static LinkMemory memory;
+static bool sampled;
+static uint32_t sampled_at;
+
+/* New client opts in with 0x07. The CPU counters are independent from
+ * the LVGL memory scan and the tile sequence. Only link_poll writes tx. */
+static CpuWindow cpu;
+static uint32_t cpu_at;
+static bool cpu_started, cpu_pending;
+
+static void cpu_reset(void)
+{
+    if (cpu_started) board_cpu_stop();
+    cpu_pending = cpu_started = false;
+}
+
+static void memory_reset(void)
+{
+    cpu_reset();
+    if (task_mode) board_tasks_stop();
+    board_lock();
+    task_mode=false;
+    task_length=0;
+    mem_request = mem_pending = false;
+    board_unlock();
+}
+
+void link_sample_memory(void)
+{
+    if (!mem_request) return;
+    LinkMemory s = {0};
+    if (!task_mode) board_memory(&s); /* legacy 0x83 only */
+#if LV_MEM_CUSTOM == 0
+    lv_mem_monitor_t mon;
+    lv_mem_monitor(&mon);
+    s.lv_size = mon.total_size;
+    s.lv_free = mon.free_size;
+    s.lv_largest = mon.free_biggest_size;
+    s.valid |= 2u;
+#endif
+    board_lock();
+    memory = s;
+    mem_request = false;
+    mem_pending = true;
+    board_unlock();
+}
+
+static void put32(uint8_t *p, uint32_t x)
+{
+    for (unsigned b = 0; b < 4; ++b) p[b] = (uint8_t)(x >> (8 * b));
+}
+
+static void send_memory(void)
+{
+    /* The next request cannot start until this frame has been accepted. */
+    tx[5] = 1;
+    tx[6] = memory.valid;
+    put32(tx + 7, memory.heap_size);
+    put32(tx + 11, memory.heap_free);
+    put32(tx + 15, memory.heap_low);
+    put32(tx + 19, memory.lv_size);
+    put32(tx + 23, memory.lv_free);
+    put32(tx + 27, memory.lv_largest);
+    for (unsigned i = 0; i < 4; ++i) {
+        put32(tx + 31 + 8*i, memory.stack[i].size);
+        put32(tx + 35 + 8*i, memory.stack[i].low);
+    }
+    if (send_packet(0x83, 58)) mem_pending = false;
+}
+
 static void command(uint8_t type, const uint8_t *data, int n, uint32_t now)
 {
     if (type == 1 && !n) {
         release_mouse();
+        memory_reset();
         online = restart = true;
     } else if (!online) return;
     else if (type == 2 && !n) report = true;
@@ -145,7 +223,39 @@ static void command(uint8_t type, const uint8_t *data, int n, uint32_t now)
         external_dim = true;
         board_unlock();
     }
-    else if (type == 5 && !n) { online = false; release_mouse(); }
+    else if (type == 5 && !n) { online = false; memory_reset(); release_mouse(); }
+    else if (type==8 && !n) {
+        if (!task_mode || now-task_at>=1000u) {
+            if (!task_mode) cpu_reset();
+            board_lock();
+            if (!task_mode || (!mem_request && !mem_pending && !task_length)) {
+                task_at=now;
+                task_mode=true;
+                mem_pending=false;
+                mem_request=true;
+            }
+            board_unlock();
+        }
+    }
+    else if (task_mode && (type==6 || type==7) && !n) { /* optional fallback */ }
+    else if (type == 7 && !n) {
+        if (!cpu_pending && (!cpu_started || now - cpu_at >= 1000u)) {
+            cpu_at = now;
+            board_cpu_sample(&cpu, now);
+            cpu_pending = cpu_started = true;
+        }
+    }
+    else if (type == 6 && !n) {
+        if (!sampled || now - sampled_at >= 1000u) {
+            board_lock();
+            if (!mem_request && !mem_pending) {
+                sampled = true;
+                sampled_at = now;
+                mem_request = true;
+            }
+            board_unlock();
+        }
+    }
     else return;
     active_at = now;
 }
@@ -203,8 +313,15 @@ void link_poll(uint32_t now)
         receive_byte((uint8_t)b, now);
     }
     if (!online) return;
-    if (now - active_at > 3000) { online = false; release_mouse(); return; }
+    if (now - active_at > 3000) { online = false; memory_reset(); release_mouse(); return; }
+    if (cpu_started && now - cpu_at > 4500u) cpu_reset();
+    if (task_mode && now-task_at>4500u) memory_reset();
     if (!ready || !board_can_send()) return;
+    /* A failed DMA enqueue keeps this exact snapshot until accepted. */
+    if (task_length) {
+        if (board_send(tx,task_length)) task_length=0;
+        return;
+    }
     if (restart || report) {
         report = false;
         tx[5] = 1; tx[6] = light; tx[7] = restart;
@@ -217,6 +334,22 @@ void link_poll(uint32_t now)
         }
         return;
     }
+    if (cpu_pending) {
+        tx[5] = 1;
+        tx[6] = cpu.state;
+        put32(tx + 7, cpu.us);
+        for (unsigned i=0; i<CPU_COUNT; ++i) put32(tx + 11 + 4*i, cpu.task[i]);
+        if (send_packet(0x84, 22)) cpu_pending = false;
+        return;
+    }
+    if (mem_pending && task_mode) {
+        uint32_t pool[]={ memory.lv_size, memory.lv_free, memory.lv_largest };
+        task_length=board_task_frame(tx,sizeof tx,pool);
+        mem_pending=false;
+        if (task_length && board_send(tx,task_length)) task_length=0;
+        return;
+    }
+    if (mem_pending) { send_memory(); return; }
     for (int i = 0; i < COUNT; ++i) {
         uint8_t id = cursor;
         cursor = (cursor + 1) % COUNT;

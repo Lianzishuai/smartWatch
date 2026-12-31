@@ -65,10 +65,15 @@ static bool parse_network_time(const char *s, clock_time_t *out)
 
 static void retry(wifi_rtc_t *w, net_error_t reason, uint32_t now)
 {
+    if (w->phase>=NET_OPEN && reason==NET_UDP_ERROR) {
+        w->io.send("AT+CIPCLOSE\r\n");
+        ++w->server;
+    }
+    w->receiving=false;
     w->phase = NET_RETRY;
     w->error = reason;
     w->got_time = false;
-    if (reason != NET_SNTP_ERROR && reason != NET_BAD_TIME && reason != NET_RTC_ERROR)
+    if (reason != NET_SNTP_ERROR && reason != NET_BAD_TIME && reason != NET_RTC_ERROR && reason != NET_UDP_ERROR)
         w->connected = false;
     w->deadline = now + (w->connected ? 30000U : 5000U);
 }
@@ -89,11 +94,23 @@ static void issue(wifi_rtc_t *w, net_phase_t phase, uint32_t now)
 {
     const char *cmd;
     unsigned timeout = 2500;
+    if (phase==NET_SNTP && w->udp) phase=NET_MUX;
     switch (phase) {
     case NET_AT:      cmd="AT\r\n"; break;
     case NET_ECHO:    cmd="ATE0\r\n"; break;
     case NET_STATION: cmd="AT+CWMODE=1\r\n"; break;
     case NET_JOIN:    cmd=w->io.join_command; timeout=25000; break;
+    case NET_MUX: cmd="AT+CIPMUX=0\r\n"; break;
+    case NET_OPEN: {
+        static const char *const hosts[]={
+            "AT+CIPSTART=\"UDP\",\"ntp.aliyun.com\",123\r\n",
+            "AT+CIPSTART=\"UDP\",\"ntp.tencent.com\",123\r\n",
+            "AT+CIPSTART=\"UDP\",\"ntp.sjtu.edu.cn\",123\r\n"};
+        cmd=hosts[w->server%3];
+        timeout=12000;
+        break;
+    }
+    case NET_PROMPT: cmd="AT+CIPSEND=48\r\n"; break;
     case NET_SNTP:
         /* 时区由模块处理，STM32 直接存北京时间，避免重复加八小时。 */
         cmd="AT+CIPSNTPCFG=1,8,\"ntp.aliyun.com\",\"ntp.tencent.com\",\"ntp.sjtu.edu.cn\"\r\n";
@@ -111,10 +128,57 @@ static void issue(wifi_rtc_t *w, net_phase_t phase, uint32_t now)
     if (!cmd || !w->io.send || !w->io.send(cmd)) retry(w,NET_UART_ERROR,now);
 }
 
+/* ESP 固件拒绝内置 SNTP 时，只借用其 UDP 功能，STM32 自行解析时间。 */
+static void fallback(wifi_rtc_t *w,uint32_t now)
+{
+    w->udp=true;
+    issue(w,NET_MUX,now);
+}
+
+static void commit_time(wifi_rtc_t *w,uint32_t now)
+{
+    if (!w->io.save || !w->io.save(&w->candidate)) retry(w,NET_RTC_ERROR,now);
+    else {
+        w->phase=NET_ONLINE;
+        w->error=NET_NO_ERROR;
+        w->deadline=now+3600000U;
+    }
+}
+
+static bool decode_ntp(wifi_rtc_t *w)
+{
+    const uint8_t *p=w->reply;
+    unsigned version=(p[0]>>3)&7;
+    /* 仅接受本次请求的服务器回复，拒绝未同步、拒绝服务或空时间戳。 */
+    if ((p[0]&7)!=4 || version<3 || version>4 || (p[0]>>6)==3 ||
+        !p[1] || p[1]>15 || memcmp(p+24,w->request+40,8)) return false;
+    uint32_t stamp=((uint32_t)p[40]<<24)|((uint32_t)p[41]<<16)|((uint32_t)p[42]<<8)|p[43];
+    if (!stamp) return false;
+    /* 无符号减法以 2000-01-01 为基准，跨过 2036 年 NTP 秒计数回绕。 */
+    uint32_t sec=stamp-3155673600U+8U*3600U;
+    unsigned days=sec/86400U, year=2000,month=1;
+    while (year<=2099) {
+        unsigned span=365+(year%4==0);
+        if (days<span) break;
+        days-=span;
+        ++year;
+    }
+    if (year<2024 || year>2099) return false;
+    static const unsigned lengths[]={31,28,31,30,31,30,31,31,30,31,30,31};
+    while (month<12) {
+        unsigned span=lengths[month-1]+(month==2 && year%4==0);
+        if (days<span) break;
+        days-=span;
+        ++month;
+    }
+    w->candidate=(clock_time_t){year,month,days+1,sec/3600%24,sec/60%60,sec%60};
+    return clock_valid(&w->candidate);
+}
+
 static void wait_time(wifi_rtc_t *w, uint32_t now)
 {
     /* 配置成功不代表已校时。等待 SNTP 有效回复，最多连续查询十次。 */
-    if (w->attempts >= 10) retry(w,NET_BAD_TIME,now);
+    if (w->attempts >= 10) fallback(w,now);
     else {
         w->phase = NET_WAIT_TIME;
         w->deadline = now+2000U;
@@ -134,6 +198,9 @@ void wifi_rtc_poll(wifi_rtc_t *w, uint32_t now)
         break;
     case NET_WAIT_TIME: issue(w,NET_QUERY,now); break;
     case NET_ONLINE: issue(w,NET_SNTP,now); break;
+    case NET_SNTP: case NET_QUERY: fallback(w,now); break;
+    case NET_MUX: case NET_OPEN: case NET_PROMPT: case NET_REPLY:
+        retry(w,NET_UDP_ERROR,now); break;
     case NET_JOIN: retry(w,NET_JOIN_FAILED,now); break;
     default: retry(w,NET_NO_MODULE,now); break;
     }
@@ -158,8 +225,9 @@ static void handle_line(wifi_rtc_t *w, const char *s, uint32_t now)
         return;
     }
     if (!strcmp(s,"ERROR") || !strcmp(s,"FAIL") || !strncmp(s,"busy ",5)) {
-        retry(w, w->phase == NET_JOIN ? NET_JOIN_FAILED :
-                 (w->phase==NET_SNTP || w->phase==NET_QUERY) ? NET_SNTP_ERROR : NET_NO_MODULE,now);
+        if (w->phase==NET_SNTP || w->phase==NET_QUERY) fallback(w,now);
+        else if (w->phase>=NET_MUX) retry(w,NET_UDP_ERROR,now);
+        else retry(w,w->phase==NET_JOIN ? NET_JOIN_FAILED : NET_NO_MODULE,now);
         return;
     }
     if (strcmp(s,"OK")) return;
@@ -174,19 +242,46 @@ static void handle_line(wifi_rtc_t *w, const char *s, uint32_t now)
     case NET_SNTP: wait_time(w,now); break;
     case NET_QUERY:
         if (!w->got_time) wait_time(w,now);
-        else if (!w->io.save || !w->io.save(&w->candidate)) retry(w,NET_RTC_ERROR,now);
-        else {
-            w->phase=NET_ONLINE;
-            w->error=NET_NO_ERROR;
-            w->deadline=now+3600000U;
-        }
+        else commit_time(w,now);
         break;
+    case NET_MUX: issue(w,NET_OPEN,now); break;
+    case NET_OPEN: issue(w,NET_PROMPT,now); break;
     default: break;
     }
 }
 
 void wifi_rtc_feed(wifi_rtc_t *w, uint8_t ch, uint32_t now)
 {
+    /* +IPD 后是二进制，必须先收完，不能把换行、零字节当作 AT 文本。 */
+    if (w->phase==NET_REPLY && w->receiving) {
+        w->reply[w->received++]=ch;
+        if (w->received==sizeof w->reply) {
+            w->receiving=false;
+            if (!decode_ntp(w)) retry(w,NET_UDP_ERROR,now);
+            else {
+                w->io.send("AT+CIPCLOSE\r\n");
+                commit_time(w,now);
+            }
+        }
+        return;
+    }
+    if (w->phase==NET_PROMPT && ch=='>') {
+        w->length=0;
+        w->request[0]=0x23;
+        /* 服务器会将发送时间戳原样回填到回复的起始时间戳字段。 */
+        w->request[40]=0xe9;
+        memcpy(w->request+44,&now,4);
+        w->phase=NET_REPLY;
+        w->deadline=now+6000;
+        if (!w->io.send_packet || !w->io.send_packet(w->request,sizeof w->request))
+            retry(w,NET_UDP_ERROR,now);
+        return;
+    }
+    if (w->phase==NET_REPLY && ch==':' && w->length==7 && !memcmp(w->line,"+IPD,48",7)) {
+        w->receiving=true;
+        w->received=w->length=0;
+        return;
+    }
     /* 串口可能分包或粘包。丢弃整个超长行，不把截断的行尾误当成 OK。 */
     if (ch == '\r' || ch == '\n') {
         if (!w->skip_line && w->length) {

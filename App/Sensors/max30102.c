@@ -67,12 +67,12 @@ int max30102_init(max30102_t *dev, const sensor_bus_t *bus)
     }
     if (mode & MODE_RESET) return SENSOR_ETIMEOUT;
 
-    /* FIFO 不平均、不覆盖，满 32 组时置 A_FULL。
-     * 0x27 对应量程 4096 nA、100 组/秒、脉宽 411 us、18 位 ADC。
+    /* FIFO 每四次硬件平均、不覆盖，满 32 组时置 A_FULL。
+     * 0x2F 对应量程 4096 nA、400 组/秒（平均后输出 100 组/秒）、脉宽 411 us、18 位 ADC。
      * 两路 LED 初值 0x32 约 10 mA，移植时按光路调整，避免饱和。
      * 按表 9 明确指定 SLOT1=红光、SLOT2=红外，SLOT3、4 关闭。 */
     if (write_reg(dev, REG_INT_ENABLE, FLAG_FULL | FLAG_AMBIENT_OVF) ||
-        write_reg(dev, REG_FIFO_CFG, 0x00) || write_reg(dev, REG_SPO2_CFG, 0x27) ||
+        write_reg(dev, REG_FIFO_CFG, 0x40) || write_reg(dev, REG_SPO2_CFG, 0x2F) ||
         write_reg(dev, REG_LED_RED, 0x32) || write_reg(dev, REG_LED_IR, 0x32) ||
         write_reg(dev, REG_SLOT12, 0x21) || write_reg(dev, REG_SLOT34, 0) ||
         restart_fifo(dev)) {

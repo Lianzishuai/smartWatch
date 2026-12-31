@@ -5,14 +5,39 @@
 static max30102_t sensor;
 static max30102_sample_t samples[MAX30102_WINDOW_SAMPLES];
 static max30102_history_t history;
-static unsigned used, misses;
+static unsigned used;
+/* 首次失效后最多保留两秒，两项单独计时，坏窗不能延长显示。 */
+enum { HOLD_MS=2000 };
+typedef struct { bool active; uint32_t since; } Hold;
+static Hold pulse_hold, oxygen_hold;
+
+static void refresh_value(uint8_t *shown, Hold *hold, uint8_t value, uint32_t now)
+{
+    if (value) {
+        *shown=value;
+        hold->active=false;
+    } else if (*shown && !hold->active) {
+        hold->since=now;
+        hold->active=true;
+    }
+}
+
+static void expire(uint8_t *shown, Hold *hold, uint32_t now)
+{
+    if (hold->active && now-hold->since>=HOLD_MS) {
+        *shown=0;
+        hold->active=false;
+    }
+}
+
 static HealthData state;
 static uint32_t retry_at,last_data;
 static bool waiting;
 
 static void clear_samples(HealthState reason)
 {
-    used=misses=0;
+    used=0;
+    pulse_hold.active=oxygen_hold.active=false;
     history.used=0;
     state=(HealthData){.state=reason};
 }
@@ -34,7 +59,7 @@ static void waveform(void)
         state.wave[46-n+i]=(int)((points[i]-lo)*36U/(hi-lo))-18;
 }
 
-static void process_sample(max30102_sample_t s)
+static void process_sample(max30102_sample_t s, uint32_t now)
 {
     if (s.ir<5000U || s.ir==0x3FFFFU) {
         clear_samples(s.ir<5000U ? NO_FINGER : SATURATED);
@@ -43,22 +68,22 @@ static void process_sample(max30102_sample_t s)
     if (s.red<5000U || s.red==0x3FFFFU) {
         history.used=0;
         state.oxygen=0;
+        oxygen_hold.active=false;
+        if (state.state==SIGNAL_OK) state.state=UNSTABLE;
     }
     if (!used) state.state=COLLECTING;
     samples[used++]=s;
     if (used<MAX30102_WINDOW_SAMPLES) return;
     max30102_result_t result;
     int rc=max30102_estimate(samples,used,&result);
+    bool candidate=result.spo2_valid;
     bool stable=max30102_stable_spo2(&history,&result);
-    state.oxygen=stable ? (uint8_t)result.spo2_percent : 0;
-    state.pulse=result.heart_rate_valid ? (uint8_t)result.heart_rate_bpm : 0;
-    if (rc!=SENSOR_OK || !state.pulse) {
-        if (misses<2) ++misses;
-        state.state=misses<2 ? CHECKING : UNSTABLE;
-    } else {
-        misses=0;
-        state.state=stable ? SIGNAL_OK : CHECKING;
-    }
+    bool pulse_ok=rc==SENSOR_OK && result.heart_rate_valid;
+    refresh_value(&state.pulse,&pulse_hold,pulse_ok ? (uint8_t)result.heart_rate_bpm : 0,now);
+    refresh_value(&state.oxygen,&oxygen_hold,stable ? (uint8_t)result.spo2_percent : 0,now);
+    if (stable) state.state=SIGNAL_OK;
+    else if (pulse_ok && candidate && history.used<3) state.state=CHECKING;
+    else state.state=UNSTABLE;
     used-=MAX30102_SAMPLE_HZ;
     memmove(samples,samples+MAX30102_SAMPLE_HZ,used*sizeof(*samples));
 }
@@ -85,15 +110,19 @@ void health_tick(uint32_t now)
     if (rc==SENSOR_ENODATA) {
         if (now-last_data>=500) goto offline;
     } else if (rc==SENSOR_EOVERFLOW) {
-        clear_samples(CHECKING);
+        clear_samples(COLLECTING);
     } else if (rc!=SENSOR_OK) goto offline;
     else {
         last_data=now;
-        for (size_t i=0;i<n;i++) process_sample(batch[i]);
+        for (size_t i=0;i<n;i++) process_sample(batch[i],now);
         state.updated=now;
         waveform();
     }
-    publish_health(&state);
+    expire(&state.pulse,&pulse_hold,now);
+    expire(&state.oxygen,&oxygen_hold,now);
+    HealthData display=state;
+    if (pulse_hold.active || oxygen_hold.active) display.state=RECHECK;
+    publish_health(&display);
     return;
 offline:
     sensor.ready=false;

@@ -1,0 +1,12 @@
+Build/
+Desktop/bin/
+Desktop/obj/
+.vs/
+*.user
+*.suo
+*.zip
+
+*.exe
+*.exe.config
+*.pdb
+SHA256SUMS.txt

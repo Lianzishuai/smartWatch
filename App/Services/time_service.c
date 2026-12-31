@@ -27,6 +27,8 @@ void clock_tick(uint32_t now)
     }
     wifi_rtc_poll(&net,now);
     clock_state.connected=net.connected;
+    clock_state.udp=net.udp;
+    clock_state.rtc_error=net.error==NET_RTC_ERROR;
     clock_state.syncing=net.phase!=NET_RETRY && net.phase!=NET_ONLINE;
     clock_state.failed=net.phase==NET_RETRY;
     if (now-last_read>=200 || (before!=NET_ONLINE && net.phase==NET_ONLINE)) {

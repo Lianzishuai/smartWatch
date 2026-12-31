@@ -6,10 +6,10 @@
 typedef enum { IDLE, RUNNING, PAUSED, SUMMARY } RunState;
 typedef enum { START, START_VIBRATE, PAUSE_RUN, RESUME_RUN, STOP_RUN, FINISH_RUN, REMEASURE, SYNC_TIME } WatchCmd;
 typedef enum { MOTION_QUEUE, HEALTH_QUEUE, CLOCK_QUEUE, QUEUE_COUNT } WatchQueue;
-typedef enum { NO_SENSOR, NO_FINGER, COLLECTING, CHECKING, UNSTABLE, SIGNAL_OK, SATURATED } HealthState;
+typedef enum { NO_SENSOR, NO_FINGER, COLLECTING, CHECKING, UNSTABLE, SIGNAL_OK, SATURATED, RECHECK } HealthState;
 typedef struct {
     uint32_t date, seconds, updated;
-    bool valid, connected, syncing, failed;
+    bool valid, connected, syncing, failed, udp, rtc_error;
 } ClockData;
 typedef struct {
     RunState run;

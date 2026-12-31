@@ -2,8 +2,8 @@
 #include "watch_services.h"
 #include "cmsis_os2.h"
 extern unsigned motors;
-extern bool no_finger,no_imu,no_ox,no_light,bad_crc,fifo_overflow,walking;
-extern unsigned als;
+extern bool no_finger,no_imu,no_ox,no_light,bad_crc,fifo_overflow,walking,disturb;
+extern unsigned als,udp_test;
 extern int ticks, motor;
 int mock_mem_read(int addr,int reg,uint8_t *data,int n);
 void mock_tick(int now);

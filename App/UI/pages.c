@@ -19,20 +19,35 @@ static void dirty(int left, int top, int right, int bottom)
     lv_obj_invalidate_area(lv_scr_act(), &a);
 }
 
-/* Keep the live ring separate so even unrelated partial redraws cannot
- * expose half an update. No UART text is emitted. */
-static char history[4][64];
-static uint32_t last_log;
-static bool changed;
+/* 日志仅由界面任务访问。偏移 0 跟随最新记录，翻看历史时锚定原来的首行。 */
+static int drag_origin,thumb_grab;
+static bool scroll_bar;
+
+static void scroll_log(int offset)
+{
+    int limit=log_limit(&w);
+    if (offset<0) offset=0;
+    if (offset>limit) offset=limit;
+    if (offset==w.log_offset) return;
+    w.log_offset=(uint8_t)offset;
+    dirty(18,32,302,205);
+}
 
 static void record(const char *event)
 {
-    memmove(history[0], history[1], sizeof(history)-sizeof(history[0]));
+    w.log_head=(w.log_head+LOG_CAPACITY-1)%LOG_CAPACITY;
+    char *row=w.log[w.log_head];
     unsigned sec=w.data.clock.seconds;
-    if (!w.data.clock.valid) lv_snprintf(history[3],sizeof history[3],"--:--:--  %s",event);
-    else
-    lv_snprintf(history[3],sizeof history[3],"%02u:%02u:%02u  %s",sec/3600,sec/60%60,sec%60,event);
-    changed=true;
+    if (!w.data.clock.valid) lv_snprintf(row,sizeof w.log[0],"--:--:--  %s",event);
+    else lv_snprintf(row,sizeof w.log[0],"%02u:%02u:%02u  %s",sec/3600,sec/60%60,sec%60,event);
+    if (w.log_count<LOG_CAPACITY) ++w.log_count;
+    if (w.log_open) {
+        if (w.log_offset && w.log_offset<log_limit(&w)) {
+            ++w.log_offset;
+            if (tracking && !scroll_bar) ++drag_origin;
+        }
+        dirty(18,32,302,205);
+    }
 }
 
 static void show(Page p)
@@ -88,9 +103,7 @@ static void tap(int x, int y)
     case HOME:
         if (x>=174 && y<42) {
             w.log_open=true;
-            memcpy(w.log,history,sizeof history);
-            changed=false;
-            last_log=w.now;
+            w.log_offset=0;
             dirty(12,24,307,212);
             break;
         }
@@ -130,8 +143,12 @@ static void tap(int x, int y)
         break;
     case CLOCK:
         if (y>=163 && y<=229 && !w.data.clock.syncing) {
-            record("立即校时");
-            request(SYNC_TIME);
+            if (watch_request(SYNC_TIME)) {
+                record("立即校时");
+                w.sync_ack=true;
+                w.sync_tap=lv_tick_get();
+                dirty(10,163,310,230);
+            } else record("操作忙");
         }
         break;
     default: break;
@@ -151,6 +168,12 @@ static void pointer_event(lv_event_t *e)
     lv_indev_get_point(lv_indev_get_act(), &pt);
     if (code == LV_EVENT_PRESSED) {
         start = pt;
+        drag_origin=w.log_offset;
+        scroll_bar=w.log_open && pt.x>=268 && pt.y>=LOG_TOP && pt.y<LOG_TOP+LOG_TRACK;
+        if (scroll_bar) {
+            thumb_grab=pt.y-log_thumb_y(&w);
+            if (thumb_grab<0 || thumb_grab>=log_thumb(&w)) thumb_grab=log_thumb(&w)/2;
+        }
         tracking = true;
         moved = false;
         dragging = w.page == ENV && pt.y >= 174 && pt.y < 228;
@@ -158,11 +181,25 @@ static void pointer_event(lv_event_t *e)
     if (!tracking) return;
     int dx = pt.x - start.x, dy = pt.y - start.y;
     if (abs(dx) > 14 || abs(dy) > 14) moved = true;
+    if (w.log_open) {
+        if (scroll_bar && log_limit(&w)) {
+            int range=LOG_TRACK-log_thumb(&w);
+            scroll_log(((pt.y-LOG_TOP-thumb_grab)*log_limit(&w)+range/2)/range);
+        } else if (moved && start.y>=72 && start.y<208 && abs(dy)>abs(dx)) {
+            int rows=(abs(dy)+LOG_ROW_HEIGHT/2)/LOG_ROW_HEIGHT;
+            scroll_log(drag_origin+(dy<0 ? rows : -rows));
+        }
+        if (code==LV_EVENT_RELEASED) {
+            tracking=false;
+            if (!moved && !scroll_bar) tap(start.x,start.y);
+        }
+        return;
+    }
     if (dragging && !w.automatic) set_light(((pt.x - 28) * 100 + 132) / 264);
     if (code != LV_EVENT_RELEASED) return;
     tracking = false;
     if (dragging && !w.automatic) record("手动亮度");
-    if (!dragging && (!w.log_open || !moved)) {
+    if (!dragging) {
         if (abs(dx) >= 48 && abs(dx) > abs(dy)) slide(dx < 0 ? 1 : -1);
         else if (!moved) tap(start.x, start.y);
     }
@@ -208,6 +245,10 @@ void watch_ui_sync(void)
     watch_data_t last=w.data;
     watch_data_t *d=&w.data;
     w.now=lv_tick_get();
+    if (w.sync_ack && w.now-w.sync_tap>=600U) {
+        w.sync_ack=false;
+        if (w.page==CLOCK) dirty(10,163,310,230);
+    }
     watch_snapshot(d);
     log_changes(&last,d);
     /* 启动时未应答的器件没有从在线变为离线的状态跳变。 */
@@ -230,11 +271,13 @@ void watch_ui_sync(void)
         if (last.clock.connected!=d->clock.connected) dirty(273,6,311,38);
         if (climate) dirty(196,44,308,106);
         if (health) dirty(196,112,308,174);
+        if ((last.health.state==RECHECK)!=(d->health.state==RECHECK)) dirty(188,6,270,36);
         if (walked) dirty(80,180,319,230);
     } else if (w.page==SPORT && walked) dirty(10,42,314,104);
     else if (w.page==CLOCK) {
         if (clock_changed) dirty(10,42,310,97);
-        if (last.clock.syncing!=d->clock.syncing || last.clock.failed!=d->clock.failed ||
+        if (last.clock.udp!=d->clock.udp || last.clock.rtc_error!=d->clock.rtc_error ||
+            last.clock.syncing!=d->clock.syncing || last.clock.failed!=d->clock.failed ||
             last.clock.connected!=d->clock.connected || last.clock.valid!=d->clock.valid)
             dirty(10,90,310,230);
     } else if (w.page==OXYGEN) {
@@ -257,12 +300,7 @@ void watch_ui_sync(void)
         set_light(w.light+(diff>3 ? 3 : diff< -3 ? -3 : diff));
         w.light_at=w.now;
     }
-    if (w.log_open && changed && w.now-last_log>=500) {
-        memcpy(w.log,history,sizeof history);
-        last_log=w.now;
-        changed=false;
-        dirty(18,72,302,206);
-    }
+
 }
 
 void pages_init(void)

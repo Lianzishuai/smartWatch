@@ -47,8 +47,10 @@ for task in 'LVGL Motion Health Environment Clock WatchLink'.split():
 for symbol in ('watch_ui_sync motion_tick health_tick environment_tick clock_tick link_poll '
                'board_vibrate mpu6050_step_update maxim_heart_rate_and_oxygen_saturation '
                'sht20_poll ap3216c_read clock_store_save HAL_UART_RxCpltCallback '
-               'osThreadGetStackSpace xPortGetMinimumEverFreeHeapSize').split():
+               'watch_cpu_switch uxTaskGetSystemState lv_mem_monitor wlmon_frame board_task_frame '
+               'link_sample_memory osThreadGetStackSpace xPortGetMinimumEverFreeHeapSize').split():
     assert symbol in functions, symbol
+assert re.search(r'tasks[.]o[(][.]text[.]vTaskSwitchContext[)].*for watch_cpu_switch', symbols), 'Missing task switch hook'
 # 不向控制台或日志输出 SSID、密码或 AT 命令。
 local = root / 'App/Services/wifi_local.h'
 if local.exists():
@@ -57,4 +59,4 @@ if local.exists():
         expected = b'AT+CWJAP="' + fields[b'SSID'] + b'","' + fields[b'PASSWORD'] + b'"\r\n'
         assert expected in flash, 'Build does not match local Wi-Fi configuration'
         print('Local Wi-Fi configuration matched')
-print('HEX and map OK: 8 vectors, 6 tasks, sensor and transport functions')
+print('HEX and map OK: 8 vectors, 6 tasks, WatchLink 1.3 monitor, sensor and transport functions')

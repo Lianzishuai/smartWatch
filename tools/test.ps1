@@ -1,4 +1,4 @@
-﻿param([string]$WatchLink = "$PSScriptRoot/../../../../STM32U575上位机")
+﻿param([string]$WatchLink = "$PSScriptRoot/../上位机")
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath "$PSScriptRoot/.."
 python -X utf8 tools/verify_firmware.py

@@ -50,6 +50,10 @@ class Protocol {
         Tap(230,145);Snap("oxygen",3);
         Tap(225,195,true);Snap("measuring",3);
         RunFor(7400);Snap("measured",3);
+        Input(15);RunFor(1100);Snap("held",3);
+        Tap(20,20);Snap("heldHome",0);RunFor(1900);Snap("expiredHome",0);
+        Tap(230,145);Snap("expired",3);
+        Input(16);RunFor(8200);Snap("restabilized",3);
         Input(11);Wait(110);Snap("overflow",3);
         Input(5);Wait(120);Snap("removed",3);
         Tap(20,20);Snap("homeFingerOff",0);Tap(230,145);
@@ -96,7 +100,17 @@ class Protocol {
         RunFor(2300);Snap("restored",5,0,25);
         Tap(22,22);Tap(191,22);Snap("log",0,0,25,0,1,1);
         Send(Packet.Make(4,65));Wait(620);Snap("logUpdate",0,0,65,0,1,1);
+        Point(130,180,true,true);Point(130,87,true,true);Point(130,87,false,true);
+        Snap("logOlder",0,0,65,0,1,1);
+        Send(Packet.Make(4,64));Wait(200);Snap("logAnchored",0,0,64,0,1,1);
+        Point(287,90,true);Point(287,198,true);Point(287,198,false);
+        Snap("logBottom",0,0,64,0,1,1);
+        Point(287,190,true);Point(287,77,true);Point(287,77,false);
+        Snap("logLatest",0,0,64,0,1,1);
+        for(int j=0;j<66;j++){Send(Packet.Make(4,(byte)(64+j%2)));Wait(65);}
+        Tap(287,195);Snap("logWrapped",0,0,65,0,1,1);
         Tap(265,43,true);Snap("closed",0);
+        Tap(280,20);Snap("logReopen",0,0,65,0,1,1);Tap(265,43);
         Swipe(false);Snap("swiped",1);
         Swipe(true);Snap("localSwipe",3);
         Send(Packet.Make(1));Wait(250);Snap("resync",3);
@@ -110,6 +124,11 @@ class Protocol {
         Input(12);Wait(350);Snap("noCalendar",0,1,65,0,0);
         Tap(104,120);Snap("awaitingTime",5,1,65,0,0);
         Tap(147,197);RunFor(2700);Snap("firstSync",5,1,65,0,0);
+        Input(12);Input(17);Wait(350);Tap(147,197);Wait(650);Snap("badNtp",5,1,65,0,0);
+        Input(18);Tap(147,197);Wait(650);Snap("udpSync",5,1,65,0,0);
+        Tap(22,22);Snap("udpHome",0,1,65,0,0);
+        Send(Packet.Heartbeat(true,true,true));Wait(180);Snap("monitorBase",0,1,65,0,0);
+        RunFor(1320);Send(Packet.Heartbeat(true,true,true));Wait(180);Snap("monitorLive",0,1,65,0,0);
     }
     class Rom : IWire
     {
@@ -191,6 +210,20 @@ class Protocol {
             byte[] lcd=File.ReadAllBytes("frame"+k.ToString("D2")+".lcd");
             for(int i=0;i<lcd.Length;i++) if(lcd[i]!=m.Pixels[i^1]) throw new Exception(name+" pixel "+(i/2));
             File.WriteAllBytes(name+".565",m.Pixels);
+            if(name=="logOlder") Check(s[22]==3,name);
+            if(name=="logAnchored") Check(s[22]==4,name);
+            if(name=="logBottom") Check(s[22]==s[23]-4 && s[22]>4,name);
+            if(name=="logLatest" || name=="logReopen") Check(s[22]==0,name);
+            if(name=="logWrapped") Check(s[23]==64 && s[22]==60,name);
+            if(name=="monitorBase" || name=="monitorLive") {
+                var t=m.Tasks;
+                Check(t!=null && t.Total==8 && t.Rows.Count==8 && !t.Overflow,name+" count");
+                Check(t.Rows.Count(r=>r.Idle)==1 && t.Rows.All(r=>r.Size>0 && r.Low<=r.Size),name+" stacks");
+                Check(t.Rows.Single(r=>r.Name=="taskHealth").Size==6144 && t.Rows.Single(r=>r.Name=="Tmr Svc").Size==2048,name+" sizes");
+                Check(t.Pools.Rows[0].Capacity==65536 && t.Pools.Rows[1].Capacity>0,name+" pools");
+                Check(t.Cpu.State==(name=="monitorBase"?0:1),name+" interval");
+                if(name=="monitorLive") Check(t.Cpu.Percent[2]>0 && t.Cpu.Percent[2]<100,name+" idle");
+            }
             if(name=="second") Check(pos>start && pos-start<12000 && !m.Pixels.SequenceEqual(File.ReadAllBytes("home.565")),name);
             if(name=="home") Check(s[10]==4521 && s[14]==75 && s[11]>90 && s.Skip(15).Take(5).All(t=>t==1),name);
             if(name=="vibration") Check(s[12]>0 && s[20]==1,name);
@@ -199,7 +232,10 @@ class Protocol {
             if(name=="still") Check(s[10]>day && s[13]==session,name);
             if(name=="summary"){Check(s[13]>session && s[20]==1,name);day=s[10];}
             if(name=="overflow" || name=="removed") Check(s[11]==0 && s[14]==0,name);
-            if(name=="recovered") Check(s[11]>90 && s[14]==75,name);
+            if(name=="held" || name=="heldHome") Check(s[21]==7 && s[11]>90 && s[14]==75,name);
+            if(name=="expired" || name=="expiredHome") Check(s[21]==4 && s[11]==0 && s[14]==0,name);
+            if(name=="acquiring") Check(s[21]==2 && s[11]==0 && s[14]==0,name);
+            if(name=="restabilized" || name=="recovered") Check(s[11]>90 && s[14]==75,name);
             if(name=="disconnected") Check(s[18]==0 && s[19]==1,name);
             if(name=="retryWait") Check(s[18]==0 && s[8]==0,name);
             if(name=="autoJoined") Check(s[18]==1 && s[8]==1,name);
@@ -210,7 +246,8 @@ class Protocol {
             if(name=="beforeMidnight"){session=s[13];Check(session>0 && s[10]==day+session,name);}
             if(name=="midnight") Check(s[10]==0 && s[13]==session && s[20]==1,name);
             if(name=="noCalendar" || name=="awaitingTime") Check(s[18]==0 && s[19]==0,name);
-            if(name=="firstSync") Check(s[18]==1 && s[19]==1 && s[8]==0,name);
+            if(name=="badNtp") Check(s[18]==1 && s[19]==0 && s[8]==0,name);
+            if(name=="firstSync" || name=="udpSync" || name=="udpHome") Check(s[18]==1 && s[19]==1 && s[8]==0,name);
             if(name=="silent") Check(s[12]==0,name);
             if(name=="paused") paused=s[9];
             if(name=="still") Check(s[9]==paused && pos==start,name);
