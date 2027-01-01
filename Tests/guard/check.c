@@ -30,6 +30,9 @@ int main(void)
     for(unsigned i=0;i<GUARD_COUNT;i++) if(i!=GUARD_CLOCK) guard_progress(i);
     guard_check();
     reboot(1,FAULT_IWDG,1<<GUARD_CLOCK,"");
+    for(unsigned i=0;i<GUARD_COUNT;i++) if(i!=GUARD_I2C) guard_progress(i);
+    guard_check();
+    reboot(1,FAULT_IWDG,0,"taskI2C");
     guard_failure(FAULT_STACK,"taskEnvironment");
     reboot(1,FAULT_STACK,0,"taskEnvironment");
     reboot(0,FAULT_STACK,0,"taskEnvironment");
@@ -39,5 +42,5 @@ int main(void)
     reboot(1,FAULT_LVGL,0,"taskLVGL");
     reboot(1,FAULT_IWDG,0,"");
     assert(motor_off==3);
-    puts("Guard: feed gating, six stalled tasks, backup isolation, fault persistence and motor cutoff OK");
+    puts("Guard: feed gating, seven stalled tasks, backup isolation, fault persistence and motor cutoff OK");
 }

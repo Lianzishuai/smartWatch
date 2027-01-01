@@ -39,7 +39,7 @@ static uintptr_t mock_sp(TaskStatus_t *t) {
     /* 任务 0 的 SP 移动，任务 7 提供越界值。 */
     if (t==mock) return t->pxStackBase+16384u-(phase ? 768u : 512u);
     if (t==mock+7) return t->pxStackBase-4u;
-    static const unsigned offsets[]={0,1632,352,1824,2632,5544,2712,0,864};
+    static const unsigned offsets[]={0,1632,352,1824,2632,5544,2712,0,864,1600};
     return t->pxStackBase+offsets[t-mock];
 }
 #define WLMON_STACK_POINTER(t) mock_sp(t)
@@ -47,13 +47,13 @@ static uintptr_t mock_sp(TaskStatus_t *t) {
 #include "watch_monitor.h"
 #undef xTaskGetTickCount
 static void seed(unsigned count) {
-    const char *names[]={"taskLVGL","taskWatchLink","IDLE","Tmr Svc","taskMotion","taskHealth","taskEnvironment","taskClock","taskHeartbeat"};
-    unsigned sizes[]={16384,2048,512,2048,3072,6144,3072,4096,1024};
-    unsigned low[]={8352,744,308,192,684,208,112,164,768};
+    const char *names[]={"taskLVGL","taskWatchLink","IDLE","Tmr Svc","taskMotion","taskHealth","taskEnvironment","taskClock","taskHeartbeat","taskI2C"};
+    unsigned sizes[]={16384,2048,512,2048,3072,6144,3072,4096,1024,2048};
+    unsigned low[]={8352,744,308,192,684,208,112,164,768,1256};
     for (unsigned i=0;i<count;i++) {
-        mock[i]=(TaskStatus_t){&mock[i],i<9?names[i]:"Worker",i+1,i==2?0:i==0?24:(i==1||i==8)?8:i==3?2:4,
-            i==1?0:i==2?1:i==6?3:2,i<9?low[i]/4:32,0x20000000u+i*0x5000u};
-        if (i<9 && sizes[i]) wlmon_stack(&mock[i],sizes[i],(i==2||i==3)?2:1);
+        mock[i]=(TaskStatus_t){&mock[i],i<10?names[i]:"Worker",i+1,i==2?0:i==0?24:(i==1||i==8)?8:i==3?2:i==9?32:4,
+            i==1?0:i==2?1:i==6?3:2,i<10?low[i]/4:32,0x20000000u+i*0x5000u};
+        if (i<10 && sizes[i]) wlmon_stack(&mock[i],sizes[i],(i==2||i==3)?2:1);
     }
     live=count;
 }

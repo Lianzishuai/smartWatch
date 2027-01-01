@@ -98,6 +98,13 @@ const osThreadAttr_t taskWatchLink_attributes = {
 /* USER CODE END FunctionPrototypes */
 
 /* USER CODE BEGIN 4 */
+/* 总线管理任务独占 I2C1。优先级与运动和心率任务相同。 */
+osThreadId_t taskI2CHandle;
+const osThreadAttr_t taskI2C_attributes = {
+  .name = "taskI2C",
+  .priority = osPriorityAboveNormal,
+  .stack_size = 2048U
+};
 osThreadId_t taskHeartbeatHandle;
 const osThreadAttr_t taskHeartbeat_attributes = {
   .name = "taskHeartbeat",
@@ -105,7 +112,7 @@ const osThreadAttr_t taskHeartbeat_attributes = {
   .stack_size = 256U * 4U
 };
 
-/* 扩展板 LD1 高电平点亮。阻塞等待期间不占 CPU，也不持有总线锁。
+/* 扩展板 LD1 高电平点亮。阻塞等待期间不占 CPU。
  * 只能确认低优先级任务有机会运行，不能检测单一业务任务死锁。 */
 void StartTask_Heartbeat(void *argument)
 {
@@ -137,7 +144,7 @@ void vApplicationMallocFailedHook(void)
 /* Keil Watch 中查看各任务曾经剩余的最少栈空间和最少空闲堆，单位为字节。
  * 由低优先级任务每秒采集，保留 USART1 给镜像协议。 */
 volatile struct {
-  uint32_t lvgl, motion, health, environment, clock, link, heartbeat, heap;
+  uint32_t lvgl, motion, health, environment, clock, link, heartbeat, i2c, heap;
 } watch_diagnostics;
 
 static void link_tick(uint32_t now)
@@ -153,6 +160,7 @@ static void link_tick(uint32_t now)
   watch_diagnostics.clock=osThreadGetStackSpace(taskClockHandle);
   watch_diagnostics.link=osThreadGetStackSpace(taskWatchLinkHandle);
   watch_diagnostics.heartbeat=osThreadGetStackSpace(taskHeartbeatHandle);
+  watch_diagnostics.i2c=osThreadGetStackSpace(taskI2CHandle);
   watch_diagnostics.heap=xPortGetMinimumEverFreeHeapSize();
 }
 
@@ -217,7 +225,8 @@ void MX_FREERTOS_Init(void) {
 
   /* USER CODE BEGIN RTOS_THREADS */
   taskHeartbeatHandle = osThreadNew(StartTask_Heartbeat, NULL, &taskHeartbeat_attributes);
-  if (!taskHeartbeatHandle || !taskLVGLHandle || !taskMotionHandle || !taskHealthHandle || !taskEnvironmentHandle ||
+  taskI2CHandle = osThreadNew(StartTask_I2C, NULL, &taskI2C_attributes);
+  if (!taskI2CHandle || !taskHeartbeatHandle || !taskLVGLHandle || !taskMotionHandle || !taskHealthHandle || !taskEnvironmentHandle ||
       !taskClockHandle || !taskWatchLinkHandle) Error_Handler();
   /* USER CODE END RTOS_THREADS */
 

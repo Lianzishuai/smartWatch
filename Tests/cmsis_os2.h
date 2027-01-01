@@ -1,12 +1,25 @@
 #pragma once
 #include "main.h"
 #include <assert.h>
+#define osKernelGetTickCount() xTaskGetTickCount()
 #include <stdlib.h>
 #include <string.h>
 enum {osMutexPrioInherit,osTimerOnce,osOK,osWaitForever};
 typedef struct {const char *name; int attr_bits;} osMutexAttr_t;
 typedef int *osMutexId_t;
 typedef struct {unsigned n, size, used; char bytes[128];} *osMessageQueueId_t;
+typedef struct {unsigned max,count;} *osSemaphoreId_t;
+static inline osSemaphoreId_t osSemaphoreNew(unsigned max,unsigned initial,void *attr) {
+    osSemaphoreId_t s=calloc(1,sizeof *s);s->max=max;s->count=initial;return s;
+}
+static inline int osSemaphoreAcquire(osSemaphoreId_t s,unsigned timeout) {
+    if(!s->count) return -1;
+    --s->count;return osOK;
+}
+static inline int osSemaphoreRelease(osSemaphoreId_t s) {
+    if(s->count==s->max) return -1;
+    ++s->count;return osOK;
+}
 typedef void (*osTimerId_t)(void *);
 static inline osMutexId_t osMutexNew(const osMutexAttr_t *attrs) {return calloc(1,sizeof(int));}
 static inline int osMutexAcquire(osMutexId_t lock,int t) {assert(!*lock);*lock=1;return osOK;}

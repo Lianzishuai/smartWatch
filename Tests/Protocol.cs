@@ -194,6 +194,14 @@ class Protocol {
             if(free==100) {guard[2]=1;guard[3]=16;}
             File.WriteAllBytes("guard"+free+".task",Packet.Make(0x86,guard).Concat(Packet.Make(0x85,body)).ToArray());
         }
+        // 验证旧六位任务掩码和扩展总线名称可同时解码。
+        var probe=new Mirror(true);
+        byte[] report=new byte[20];
+        report[0]=report[1]=report[2]=1; report[3]=16;
+        System.Text.Encoding.ASCII.GetBytes("taskI2C").CopyTo(report,4);
+        var frame=Packet.Make(0x86,report).Concat(File.ReadAllBytes("guard100.task").Skip(Packet.Make(0x86,report).Length)).ToArray();
+        probe.Feed(frame,frame.Length);
+        Check(probe.Tasks!=null && probe.Tasks.Protection.Contains("taskI2C") && probe.Tasks.Protection.Contains("taskClock"),"I2C watchdog");
         var image=FirmwareImage.Load("../../MDK-ARM/smartWatch/smartWatch.hex");
         Console.WriteLine("WatchLink HEX accepted: "+image.Size+" bytes, "+image.Pages.Count+" pages");
         var rom=new Rom();
@@ -242,10 +250,11 @@ class Protocol {
             if(name=="monitorBase" || name=="monitorLive") {
                 File.WriteAllBytes(name+".task",bytes.Skip(start).Take(pos-start).ToArray());
                 var t=m.Tasks;
-                Check(t!=null && t.Total==9 && t.Rows.Count==9 && !t.Overflow,name+" count");
+                Check(t!=null && t.Total==10 && t.Rows.Count==10 && !t.Overflow,name+" count");
                 Check(t.Rows.Count(r=>r.Idle)==1 && t.Rows.All(r=>r.Size>0 && r.Low<=r.Size),name+" stacks");
                 Check(t.Rows.Single(r=>r.Name=="taskHealth").Size==6144 && t.Rows.Single(r=>r.Name=="Tmr Svc").Size==2048,name+" sizes");
                 Check(t.Protection!=null && t.Protection.Contains("任务栈溢出") && t.Protection.Contains("taskHealth"),name+" protection");
+                Check(t.Rows[9].Name=="taskI2C" && t.Rows[9].Size==2048,name+" I2C");
                 Check(t.Rows[8].Name=="taskHeartbeat" && t.Rows[8].Size==1024 && t.Rows[8].CurrentBytes==160,name+" heartbeat");
                 Check(t.Rows[0].CurrentBytes==(name=="monitorBase"?512u:768u) && t.Rows[0].Low==8352,name+" live vs peak");
                 Check(t.Rows[7].CurrentBytes==null && t.Rows[6].Name=="taskEnvironment",name+" invalid SP and 15-byte name");

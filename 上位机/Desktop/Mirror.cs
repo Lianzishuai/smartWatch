@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 
 namespace WatchLink
@@ -202,6 +203,7 @@ namespace WatchLink
             if(reason==1) {
                 string[] units={"taskLVGL","taskMotion","taskHealth","taskEnvironment","taskClock","taskWatchLink"};
                 for(int i=0;i<units.Length;i++) if((b[p+3] & (1<<i))!=0) names.Add(units[i]);
+                if(System.Text.Encoding.ASCII.GetString(b.Skip(p+4).Take(8).ToArray())=="taskI2C\0") names.Add("taskI2C");
             } else {
                 var chars=new List<byte>();
                 for(int i=4;i<19 && b[p+i]!=0;i++) chars.Add(b[p+i]);

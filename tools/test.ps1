@@ -7,6 +7,10 @@ gcc -std=c11 -Wall -Werror -ITests/guard Tests/guard/check.c -o Build/guard_chec
 if($LASTEXITCODE){throw 'Guard test build failed'}
 & ./Build/guard_check.exe
 if($LASTEXITCODE){throw 'Guard checks failed'}
+gcc -std=c11 -Wall -Werror -DUI_HOST_TEST -ITests -IApp/BSP -IApp/Services -IApp/Model -IApp/Sensors Tests/i2c/check.c -o Build/i2c_check.exe
+if($LASTEXITCODE){throw 'I2C test build failed'}
+& ./Build/i2c_check.exe
+if($LASTEXITCODE){throw 'I2C checks failed'}
 python -X utf8 tools/host_build.py
 if($LASTEXITCODE){throw 'Host GCC build failed'}
 $ref = [Environment]::GetFolderPath('ProgramFilesX86') + '\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.2'

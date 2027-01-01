@@ -49,6 +49,7 @@ for fn in ('vApplicationMallocFailedHook','vApplicationStackOverflowHook'):
 assert 'heap_4.o(.text.pvPortMalloc) refers to app_freertos.o(.text.vApplicationMallocFailedHook)' in symbols
 for task in 'LVGL Motion Health Environment Clock WatchLink Heartbeat'.split():
     assert functions['StartTask_' + task][1] == 'app_freertos'
+assert functions['StartTask_I2C'][1]=='watch_board'
 for symbol in ('watch_ui_sync motion_tick health_tick environment_tick clock_tick link_poll '
                'board_vibrate mpu6050_step_update maxim_heart_rate_and_oxygen_saturation '
                'sht20_poll ap3216c_read clock_store_save HAL_UART_RxCpltCallback '
@@ -64,4 +65,4 @@ if local.exists():
         expected = b'AT+CWJAP="' + fields[b'SSID'] + b'","' + fields[b'PASSWORD'] + b'"\r\n'
         assert expected in flash, 'Build does not match local Wi-Fi configuration'
         print('Local Wi-Fi configuration matched')
-print('HEX and map OK: 8 vectors, 7 tasks, WatchLink 1.3.2 guard + monitor, sensor and transport functions')
+print('HEX and map OK: 8 vectors, 8 tasks, WatchLink 1.3.2 guard + monitor, sensor and transport functions')

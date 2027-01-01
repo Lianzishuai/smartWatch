@@ -38,7 +38,7 @@ void guard_start(void)
     if (__HAL_RCC_GET_FLAG(RCC_FLAG_IWDGRST)) {
         /* 保留本轮已经写好的具体错误，避免被一般的看门狗原因覆盖。 */
         if (pending!=RECORD || (saved&0xffff0000u)!=RECORD)
-            record(FAULT_IWDG,(pending&0xffff0000u)==PENDING ? pending&63u : 0,0);
+            record(FAULT_IWDG,(pending&0xffff0000u)==PENDING ? pending&((1u<<GUARD_COUNT)-1u) : 0,0);
     }
     __HAL_RCC_CLEAR_RESET_FLAGS();
     write_reg(5,0);
@@ -99,6 +99,12 @@ void guard_failure(unsigned reason, const char *name)
 /* 只上报历史故障和任务名称，不传内存地址。 */
 void guard_report(uint8_t *out)
 {
-    out[0]=1; out[1]=active; out[2]=last_fault; out[3]=last_missing;
+    out[0]=1; out[1]=active; out[2]=last_fault; out[3]=last_missing & 63u;
+    /* 保留旧版协议的六位掩码，新增总线任务漏报时使用原有名称字段。 */
+    if (last_fault==FAULT_IWDG && (last_missing & (1u<<GUARD_I2C))) {
+        static const char bus_name[16]="taskI2C";
+        for (unsigned i=0;i<16;i++) out[4+i]=(uint8_t)bus_name[i];
+        return;
+    }
     for (unsigned i=0;i<16;i++) out[4+i]=(uint8_t)last_name[i];
 }

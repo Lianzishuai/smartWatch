@@ -64,6 +64,8 @@ extern osThreadId_t taskHeartbeatHandle;
 
 /* Exported function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
+extern osThreadId_t taskI2CHandle;
+void StartTask_I2C(void *argument);
 
 /* USER CODE END FunctionPrototypes */
 

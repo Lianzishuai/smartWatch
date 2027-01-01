@@ -27,7 +27,7 @@ static uintptr_t watch_stack_pointer(TaskHandle_t task)
 
 /* Generated CMSIS attributes express stack size in bytes, FreeRTOS in words. */
 extern const osThreadAttr_t taskLVGL_attributes, taskWatchLink_attributes,
-    taskHealth_attributes, taskMotion_attributes, taskEnvironment_attributes, taskClock_attributes, taskHeartbeat_attributes;
+    taskHealth_attributes, taskMotion_attributes, taskEnvironment_attributes, taskClock_attributes, taskHeartbeat_attributes, taskI2C_attributes;
 
 /* 所有任务在调度器启动前创建。第一次收到 1.3 请求时，系统任务也已可查询。
  * CMSIS 的 stack_size 已经是字节，FreeRTOS 的两个系统栈按字数换算。 */
@@ -39,6 +39,7 @@ static void register_stacks(void)
     wlmon_stack(taskHealthHandle,taskHealth_attributes.stack_size,1);
     wlmon_stack(taskEnvironmentHandle,taskEnvironment_attributes.stack_size,1);
     wlmon_stack(taskClockHandle,taskClock_attributes.stack_size,1);
+    wlmon_stack(taskI2CHandle,taskI2C_attributes.stack_size,1);
     wlmon_stack(taskHeartbeatHandle,taskHeartbeat_attributes.stack_size,1);
     WLMON_RECORD(xTaskGetIdleTaskHandle(),configMINIMAL_STACK_SIZE,2);
     WLMON_RECORD(xTimerGetTimerDaemonTaskHandle(),configTIMER_TASK_STACK_DEPTH,2);
